@@ -309,6 +309,8 @@ An independent review of this evaluation (GPT-6, 2026-11-26) supports a push-tri
 - Phase 4, gate and merge: markers can reach `main` through a message composed by GitHub (Q4), which no local hook sees. Depending on the settings, the message can include the PR title or the title and description (E10, O2).
 - Phase 4, required checks: with a marked PR head, the status rollup showed SUCCESS while the required check was missing (Q1). The merge state, not the rollup, shows the block.
 
+**Resolution after this record.** The remedy was incorporated into specification §6.4 through rules-only PR #17, merged on 2026-11-26. The earlier criterion and proposals in this record describe the specification as it stood when the check was performed; they are not outstanding normative decisions.
+
 ## Verification for phase 4
 
 From the independent review. These are checks of the implementation, not new normative rules.

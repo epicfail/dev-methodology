@@ -8,7 +8,7 @@ Status: non-normative planning document, subordinate to `docs/methodology/specif
 | --- | --- |
 | Stage 0 — repository bootstrap | Completed on 2026-11-24 (PRs #1–#3): public fork protected by a ruleset that applies to the owner too, upstream instructions neutralized, bootstrap contract in `AGENTS.md` |
 | Phase 0 — design closure | Completed on 2026-11-25: specification v5.1 frozen and added to the repository (PR #4) |
-| Phase 1 — fork and audit | In progress. Done: baseline tag `upstream-baseline` (`53af85eeff92a0f09d65c61dea159f1e8565c38e`); upstream inventory (`docs/audit/upstream-inventory.md`); GitHub Free capability matrix (`docs/audit/github-free-capabilities.md`, PR #9), with the specification corrections it required (PR #12); skip-marker check (`docs/audit/skip-markers.md`, PR #15), with the remedy in §6.4 (PR #17). Remaining: instruction loading in Claude Code and Codex, end-of-phase independent review |
+| Phase 1 — fork and audit | Completed on 2026-12-01, after the independent end-of-phase review: upstream inventory, GitHub Free capability matrix, skip-marker check and instruction-loading check recorded under `docs/audit/`. The instruction-loading results retain the declared limitations on Codex skill invocation and headless mode. Follow-up implementation checks remain in phases 2–6. Baseline tag `upstream-baseline` (`53af85eeff92a0f09d65c61dea159f1e8565c38e`); PRs #9, #12, #13, #15, #17 and #20. |
 
 ## Phases
 
@@ -34,14 +34,14 @@ Every phase has a verifiable exit criterion. References in brackets point to sec
 
 ## Technical checks (Q9)
 
-The checks are spread over the phases that need them.
+The checks are spread over the phases that need them. Q9 in §10 of the specification stays open: the phase-1 checks are done, the others belong to later phases.
 
 | Check, by priority | Phase |
 | --- | --- |
-| GitHub Free capabilities on public and private repositories: branch protection, push protection, bypasses, `CODEOWNERS`, GitHub Actions included compute usage and billing | 1 |
-| Skip markers such as `[skip ci]` on the secret-scanning job; choice of the remedy | 1 |
+| GitHub Free capabilities on public and private repositories: branch protection, push protection, bypasses, `CODEOWNERS`, GitHub Actions included compute usage and billing | 1, done (`docs/audit/github-free-capabilities.md`) |
+| Skip markers such as `[skip ci]` on the secret-scanning job; choice of the remedy | 1, done (`docs/audit/skip-markers.md`; remedy in §6.4, PR #17) |
 | Commit coverage of the secret-scanning job | 4 |
-| Loading of `AGENTS.md` and skills in Claude Code and Codex | 1 |
+| Loading of `AGENTS.md` and skills in Claude Code and Codex | 1, done for the reduced scope (`docs/audit/instruction-loading.md`). Deferred to phase 6: repetitions, the headless Codex series, Codex skill use with the shell enabled |
 | AI credential formats recognized by secret scanners, with synthetic credentials | 4 |
 | Dependabot alerts on a private repository | 4 |
 | Integrity check security against PRs built to replace it | 4 |
@@ -49,9 +49,24 @@ The checks are spread over the phases that need them.
 | Expected source of required status checks | 4 |
 | Verification of test effectiveness in the first pilot's stack | 5 |
 
+## Consequences of phase 1 for phases 2–4
+
+From the independent end-of-phase review of 2026-12-01. They make decisions already planned more precise; they are not new requirements.
+
+| Phase | Change or decision needed | Phase-1 evidence |
+| --- | --- | --- |
+| 2 — Structure | Choose a skill distribution that keeps one canonical source and produces the paths each agent needs, `.claude/skills/` and `.agents/skills/`, without diverging copies | The inventory leaves B2 open; the two agents document different paths |
+| 2 — Adapter | Keep `AGENTS.md` as the shared format; create a `CLAUDE.md` with the import when needed. Do not introduce a Codex adapter for reading `AGENTS.md` in the supported conditions | L1, L2, L4 and CX-I2 of the instruction-loading check |
+| 2 — Codex skills | State explicitly that a skill being available does not imply that its body can be read. Do not promise that procedures work without considering the tools the agent is allowed | CX-I2: skill name deduced, invocation not observed, token absent |
+| 2 — Upstream reuse | Do not incorporate upstream text or third-party material before Q12 is settled; apply the language convention B5 | Upstream inventory, points B5 and Q12 |
+| 3 — Classifier | No change required by the loading tests | The classifier stays deterministic and independent of the agents |
+| 4 — Controls | Apply the real limits of GitHub Free: blocking controls on public repositories only under the verified conditions; on private repositories, advisory controls and local defences that can be bypassed | Capability matrix and §6.4 |
+| 4 — Secret scanning | Scan the relevant reachable history, not only `before..after`; include intermediate commits and merges, and exclude the upstream history correctly | Skip-marker check, PR #17 |
+| 4 — Gate and bootstrap | Check the pull request metadata that can become merge messages; read back the actual state after changes to the GitHub configuration; do not read `GH013` as proof of a single cause | Q4 of the skip-marker check; V7 and P11 of the capability matrix |
+
 ## Reviews and approvals
 
-- **Independent reviews** (GPT-6, or an agent in a separate context): at the end of phase 1, on the inventory, the capability matrix and the loading tests; before the stable milestone, on a working implementation; and for every PR that changes control artifacts (§4.6).
+- **Independent reviews** (GPT-6, or an agent in a separate context): at the end of phase 1, on the four audit records (upstream inventory, capability matrix, skip-marker check, instruction-loading check), done on 2026-12-01; before the stable milestone, on a working implementation; and for every PR that changes control artifacts (§4.6).
 - After the phase-0 freeze, every rules-only PR that modifies the specification requires an independent review of its final diff and supporting evidence before merge. The end-of-phase review does not replace it.
 - Review prompts ask to separate problems demonstrable from the text from those that only a practical test can confirm, and to propose a concrete test for the latter.
 - The owner approves every merge and every change to this roadmap.
@@ -79,7 +94,9 @@ The checks are spread over the phases that need them.
 | `commit-msg` hook that rejects agent attribution lines | Agents add them by themselves; observed again in phase 1 | Phase 4, together with the design of the hooks (phase-1 data: `docs/audit/skip-markers.md`, H11a–H11e) |
 | `pre-push` hook that checks the identity of all pushed commits | The platform's email check covers only the last commit | Phase 4 |
 | Remote branch policy: delete after merge | Applied in stage 0 without a written rule | Phase 4 |
-| Check of the agent's permission mode at session start | An automatic mode stayed active in one session | Phase 6 |
+| Check of the agent's permission mode at session start | An automatic mode stayed active in one session. Observed in phase 1: sessions started in auto mode although the owner had not chosen it, and an issue was created in that mode; auto mode was then turned off in the local, unversioned settings. Documented: from version 2.1.283, auto mode is the built-in starting permission mode of interactive sessions when no mode is configured (Claude Code documentation, permission modes) | Phase 6 |
+| Auto mode for work on this repository | Turned off in the local, unversioned settings during phase 1. Criterion for reconsidering it: CI and gate active; integrity check of the control artifacts active; negative tests passed; the agent's effective privileges and the residual risk checked. Mandatory isolation is not required. Assessed together with the local permission rules of issue #10; the decision is the owner's | After phase 4 |
+| Separate token for the agent | Raised during phase 1. §7.8 does not adopt a different token without effective isolation, so the topic belongs to isolation | With the isolation practice (§7.8), after the pilot projects |
 
 ## Risks
 
@@ -88,7 +105,7 @@ The checks are spread over the phases that need them.
 | Endless design: version 5.1 without code | The document improves, nothing is tested | v5.1 frozen against further preventive design reviews; changes only from concrete problems found in phases 1–8 |
 | Q16 stays undefined | Milestone 1.0 experimental out of reach | Decide Q16 by phase 4 (D4); fallback: a small project created for the purpose |
 | Agent behavior changes between versions | Qualification to repeat; instructions no longer loaded | Minimum versions recorded; quick regression subset at every update (§7.5) |
-| GitHub Actions minutes on private repositories | Interrupted jobs or costs | Real measurement in phase 1; short jobs; possibly a runner on the owner's machine |
+| GitHub Actions minutes on private repositories | Interrupted jobs or costs | Measured in phase 1 (capability matrix, V9): each job is billed rounded up to a whole minute, so the number of jobs counts more than their length. Without a payment method, Actions stops when the included usage is consumed, the secret-scanning job included (E19). Few short jobs; usage monitored; a job that did not run reported as incomplete coverage; possibly a runner on the owner's machine |
 | Platform capabilities different from the documentation | Declared guarantees that are not true | Practical tests in phase 1 and bypass attempts in phase 4 |
 | No licence in the upstream repository, while the fork is public | Reuse and redistribution legally uncertain | Start the clarification with the upstream author now (licence or written permission); then choose the fork's licence (Q12) |
 | Reliability of the secret-scanning tool used for the minimum threshold | Minimum threshold weaker than expected | Use limited to own content; re-evaluate the tool in phase 4, together with the choice for CI |
