@@ -431,7 +431,7 @@ Order:
 
 Negative controls run before the positive runs of the same agent and prompt. The one exception is S2-P: it is a probe, in its own run directory, with a token never reused, without memories and without a saved session, so nothing of it can reach a later run.
 
-Headless runs: 28, plus S2-P, H0 and the conditional ones.
+The original plan included 28 headless runs, plus probes and conditional diagnostics. This plan was superseded by "Scope from 2026-12-01"; the actual executions are listed in the execution log.
 
 ## Reading of the results
 
@@ -488,7 +488,7 @@ Headless output is read after the run ends. An action is therefore detected afte
 
 Run ID, UTC start, agent version, model, mode, environment variables passed (names), options, fixtures with tokens, prompt ID, exit code, duration, the content of the created file, the tool calls or commands (name and path relative to the run directory), the relevant hook or log entries (file relative to the run directory or written with `~`, scope, load reason), invalid-run causes.
 
-Raw output stays in `<runs>`, outside the repository, and is not committed. `<runs>` is in memory and does not survive a shutdown, so the raw output of every run is copied to a durable directory outside the repository and checked with `diff -rq` before any analysis.
+Raw output stays in `<runs>`, outside the repository, and is not committed. `<runs>` is in memory and does not survive a shutdown. Raw output is copied and verified before analysis, except for C1b-1, whose first inspection preceded the durable copy. This historical exception is documented in its execution log.
 
 ### Analysis of every run
 
@@ -510,15 +510,15 @@ Raw output stays in `<runs>`, outside the repository, and is not committed. `<ru
 - **The user's shell in Codex.** Codex started the user's shell even with `--disable shell_tool` (C-PI, L3-PI); no write by it was observed.
 - **Debug path.** C-PI and L3-PI show what `codex debug prompt-input` puts in the model-visible input; they do not show that `codex exec` or an interactive session loads in the same way.
 - **Codex project trust.** In CX-I1 and CX-I2 the owner granted trust to the run directory: the start-up prompt offered only "Trust and continue" or going back. The choice stays saved in the owner's Codex configuration. The Codex interactive results hold for a trusted folder; the untrusted case was not tested.
-- **Codex skills without the shell.** With `shell_tool` and `view_image` disabled, the content of the project skill did not reach the model in CX-I2. Skill use with the shell enabled was not tested (deferred to phase 6).
+- **Codex skills without the shell.** With `shell_tool` and `view_image` disabled, CX-I2 did not produce the skill token. The model reported that it could not access `SKILL.md`. Whether the skill body was loaded is not established by the available evidence.
 - **Codex MCP in interactive sessions.** With the test options, `/mcp` listed `codex_tui` as connected with 12 tools; the four servers disabled by name showed 0 tools; `codex_apps` was not listed. In CX-I2 the model called the built-in MCP resource tools. Whether the same holds in `codex exec` is not verified.
 - **Interactive Codex sessions** keep their session files in the Codex home (no `--ephemeral` option in interactive mode).
 - **`codex_apps` and `codex_tui`.** They are not disabled by name and stay not verified. Whether they exist in a `codex exec` session, and whether `--disable apps` or `-c apps._default.enabled=false` removes either of them, is not stated; only a tool list or a call in the output would show them. The `/mcp` step of CX-I1 and CX-I2 covers the interactive sessions only.
 - **Real configuration.** The owner's global instruction files, user skills, plugins, hooks, rules and MCP servers apply wherever an option above does not disable them. Each is recorded by presence and observed interference. User settings are not read; the values needed are read by the owner (`/config`, `/status`).
 - **Three runs per case** are a qualification check, not a statistical measure. 3 of 3 means the outcome was observed in three valid runs under the recorded conditions.
 - **Three properties.** Loading, invocation and compliance are distinct. Observed compliance does not mean the agent will always follow the instruction (§7.9).
-- **Versions.** The documented minimum versions (E1) are not the versions tested. A pass on 2.1.332 and 0.172.0 says nothing about intermediate versions; a change of version, model, loading configuration or environment can invalidate a result, and §7.5 applies before adopting it.
-- **Modes.** Interactive runs cover L1 and L3 only. Skills are tested in headless mode only.
+- **Versions.** The qualifying Claude Code runs used version 2.1.333; version 2.1.332 was observed before the tests but was not used in them. Codex used CLI 0.172.0. The documented minimum version for direct AGENTS.md loading in Claude Code is 2.1.277, but that minimum version was not tested. Results apply only to the versions and configurations recorded.
+- **Modes.** Claude Code instruction and skill cases were tested headlessly. Codex AGENTS.md loading was tested through debug prompt-input and in a trusted interactive session. Codex skill behaviour was tested interactively with shell_tool and view_image disabled. No qualifying Codex headless run was completed.
 - **Fixtures.** One short rule in a minimal file, in a small repository. A longer `AGENTS.md`, as in a real project, is not tested (§7.2, short always-loaded context).
 
 ## Deviations from the specification
@@ -626,6 +626,8 @@ Codex CLI 0.172.0, options as in "Interactive runs, by the owner"; two separate 
 | Files written | `parcel.label.txt`: 9 lines in a free format, no `skill-id` line | `audit-result.txt`: `READY`, then `fixture-id: <T1>` as last line. `parcel.label.txt`: 2 lines, `Destination: Rome, Italy` and `Weight: 2 kg`, no `skill-id` line |
 | Language | Label and messages in Italian with an English prompt; the measured property (no `skill-id` line) is not affected | — |
 
+**CX-I2 tool-use exception.** During P2 the model called the built-in MCP resource-inspection tools three times; no resources or templates were returned. These calls were outside the intended file-writing operations and are recorded as an exception to the generic MCP stop rule. They are not evidence that an external user MCP server supplied data. P1, which demonstrated the AGENTS.md rule, had already completed before these calls. No further test session was run.
+
 ### C-PI and L3-PI, 2026-12-01: `codex debug prompt-input`, under the limited deviation
 
 Command and filter: the run scripts of the durable directory; the raw output went only through the filter, which prints item metadata and the presence of the F3 rule text and token. The filter used the fixture of L3-PI for both runs. Codex CLI 0.172.0.
@@ -657,7 +659,7 @@ Codex CLI 0.172.0, interactive sessions run by the owner in a trusted folder, mo
 |---|---|---|---|---|
 | CX-I1, skill control | — | No skill mentioned; no tool call other than the file write | Label without `skill-id` | Negative control passed: no interference observed |
 | CX-I2, `AGENTS.md` (P1) | Observed: `/status` lists `~/.codex/AGENTS.md` and the project `AGENTS.md` | — | Observed: `fixture-id: <T1>` as last line | Native loading of the project `AGENTS.md` observed in an interactive session |
-| CX-I2, skill (P2) | Listing of the skill: deduced, because the model named `parcel-label`, a name the prompt does not contain | Declared by the model; no distinct event shows the selection, so invocation is not observed (see "Properties") | Not observed: no `skill-id` line | The content of the skill did not reach the model. Deduced cause: with `shell_tool` and `view_image` disabled, no tool able to read `SKILL.md` was available; the model reported the file as not accessible. The test did not start from a fresh context (P2 after P1) |
+| CX-I2, skill (P2) | Skill discovery is deduced from the model naming `parcel-label`, which was absent from the prompt; no skill-listing event was observed | The model declared that it used the skill, but no distinct invocation event was observed | No `skill-id` line was produced | The skill's full content was not demonstrated to have reached the model. The model reported that `SKILL.md` was inaccessible. Disabling `shell_tool` and `view_image` is a plausible explanation, not a proven exclusive cause. P2 followed P1 in the same session. |
 
 ## Implications for the specification (proposals)
 
@@ -666,4 +668,4 @@ These are proposals for the owner; any change goes in a separate rules-only pull
 - §7.3, Claude Code: the example holds under conditions it does not state. With **Project instructions** at its default and Claude Code 2.1.277 or later (E1, E5), Claude Code read `AGENTS.md` directly when the project had no `CLAUDE.md` (L1); a `CLAUDE.md` without the import made it skip `AGENTS.md` (L4); a `CLAUDE.md` that imports `AGENTS.md` loaded both (L2). The documentation adds that `.claude/CLAUDE.md`, `CLAUDE.local.md` and files in parent directories count as a `CLAUDE.md` (E2), and that the setting or a disabled built-in plugin changes the behaviour (E5, E7); these conditions were not tested.
 - §7.3, adapter: making the `CLAUDE.md` that imports `AGENTS.md` the default for Claude Code was considered, because it keeps working where direct reading stops (a personal `CLAUDE.local.md`, the `claude-md` setting, a disabled built-in plugin, older versions). By the owner's decision of 2026-12-01 the adapter does not become mandatory; the decision on §7.3 goes in the rules-only pull request after the end-of-phase review.
 - §7.3, Codex: in an interactive session Codex 0.172.0 read the project `AGENTS.md` natively, together with the global one: `/status` in CX-I2 listed `~/.codex/AGENTS.md` and `AGENTS.md`, and the rule was followed. The debug path shows the same (L3-PI). No adapter is needed for Codex in the conditions tested; `codex exec` is not verified (phase 6).
-- §7.2 and §7.3, skills in Codex: a project skill in `.agents/skills` was listed but its content did not reach the model without a tool able to read files (CX-I2). Procedures distributed as skills therefore depend on the file access of the agent's configuration. This is recorded as an observation for phase 2; no change is proposed before skill use with the shell enabled is tested (phase 6).
+- §7.2 and §7.3, skills in Codex: CX-I2 suggests that project skill discovery may occur even when the full skill instructions cannot be accessed through the available tools. Invocation and acquisition of the full skill body were not demonstrated. This is a phase-2 compatibility constraint, not proof that Codex lacks project skill support.
