@@ -40,8 +40,10 @@ adopted, reduced or refused controls from project records.
 Types follow the YAML 1.2 core schema, read conservatively.
 
 - **Encoding.** The file is UTF-8. A byte order mark (U+FEFF) at the very start of the file is
-  removed before parsing; a U+FEFF anywhere else, including a second one at the start, is a
-  `syntax_error`.
+  removed before parsing. A U+FEFF written anywhere else in the file, including a second one at
+  the start and one inside a quoted string, is a `syntax_error`. The escape `\uFEFF` in a
+  double-quoted string is accepted: it puts the character in the value, and the file itself
+  contains no byte order mark.
 - **Keys.** Keys are plain or quoted scalars; a mapping or list used as a key is rejected
   (`non_scalar_key`). A quoted key and the same key unquoted are the same key. Only the plain
   key `<<` is a merge key; a quoted `"<<"` is an ordinary, unknown key.
