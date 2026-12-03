@@ -43,6 +43,10 @@ const VALID: &[(&str, &str)] = &[
         "valid/bom-leading.yaml",
         "a UTF-8 byte order mark at the start of the file is removed before parsing",
     ),
+    (
+        "valid/bom-escaped.yaml",
+        "an escaped U+FEFF in a double-quoted string is not a byte order mark and is accepted",
+    ),
 ];
 
 struct Case {
@@ -185,6 +189,11 @@ const INVALID: &[Case] = &[
     case(
         "document/bom-twice.yaml",
         "only the first of two leading byte order marks is removed",
+        &[(SyntaxError, "")],
+    ),
+    case(
+        "document/bom-in-quoted-value.yaml",
+        "a byte order mark inside a quoted value is rejected",
         &[(SyntaxError, "")],
     ),
     case(
