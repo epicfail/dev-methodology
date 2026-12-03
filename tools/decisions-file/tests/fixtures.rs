@@ -13,7 +13,7 @@ const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 const VALID: &[(&str, &str)] = &[
     (
         "valid/v1-minimal.yaml",
-        "V1: empty lists, no gap and agent_trailer false are enough",
+        "V1: empty lists, adopted_practices included (no practice is mandatory), no gap and agent_trailer false are enough",
     ),
     (
         "valid/v2-full.yaml",
@@ -362,6 +362,21 @@ const INVALID: &[Case] = &[
         &[(InvalidDate, "review_conditions.last_declared_check")],
     ),
     case(
+        "values/practice-outside.yaml",
+        "a practice outside the catalogue",
+        &[(InvalidValue, "adopted_practices[1]")],
+    ),
+    case(
+        "values/practices-not-a-list.yaml",
+        "a single practice is still written as a list",
+        &[(WrongType, "adopted_practices")],
+    ),
+    case(
+        "values/practice-as-mapping.yaml",
+        "a list item that is a mapping is not a practice identifier",
+        &[(WrongType, "adopted_practices[0]")],
+    ),
+    case(
         "cross-field/gap-without-justification.yaml",
         "an adopted profile lower than recommended needs a justification",
         &[(GapJustificationRequired, "profile.gap_justification")],
@@ -388,6 +403,11 @@ const INVALID: &[Case] = &[
         "cross-field/duplicate-derogation.yaml",
         "at most one derogation per activity",
         &[(DuplicateDerogation, "permanent_derogations[1].activity")],
+    ),
+    case(
+        "cross-field/duplicate-practice.yaml",
+        "a practice is listed at most once",
+        &[(DuplicatePractice, "adopted_practices[1]")],
     ),
     case(
         "cross-field/derogation-missing-field.yaml",

@@ -11,8 +11,8 @@ Schema v1 covers the phase-2 decision fields listed under [Fields](#fields). Som
 are deliberately absent:
 
 - `repository` (platform, plan, visibility): read from the platform, since a copy can diverge.
-- Controls with class and status (§4.2, §4.8) and adopted catalogue practices (§2.3, §6.3):
-  they depend on the catalogue.
+- Controls with class and status (§4.2, §4.8), the controls of adopted practices included:
+  their representation is deferred to issue #29.
 - Critical parts (§6.1): only with full mutation testing, phase 5.
 - Per-project settings without a stated home: cadence (§5.3), commit and version conventions
   and project language (§5.4), dependency waiting period (§6.3).
@@ -106,6 +106,7 @@ Types follow the YAML 1.2 core schema, read conservatively.
 | `permanent_derogations[].reason` | §4.4 | Yes | Non-empty string | |
 | `permanent_derogations[].risk_accepted` | §4.4 | Yes | Non-empty string | |
 | `permanent_derogations[].review_when` | §4.4 | Yes | Non-empty string | |
+| `adopted_practices` | §2.3, §6.3 | Yes; `[]` when there are none | List of [practice identifiers](#practice-identifiers) | `[]` is valid: no practice is mandatory (§2.3). Each practice at most once. Records adoption only: the practices' controls are not represented (see [Scope](#scope)) |
 | `agent_data_policy` | §4.4, §6.3 | Yes | Mapping | |
 | `agent_data_policy.allowed_providers` | §6.3 | Yes; may be empty | List of non-empty strings | |
 | `agent_data_policy.excluded_paths` | §6.3 | Yes; may be empty | List of non-empty strings | Pattern syntax is not checked: it belongs to the tools that apply the policy |
@@ -137,6 +138,8 @@ skipped when `profile.adopted` is not a valid level, because that error is alrea
 - **Permanent derogations (§4.3, §6.3).** `secret_scanning` is never derogable
   (`secret_scanning_not_derogable`); an activity appears in at most one entry
   (`duplicate_derogation`).
+- **Adopted practices (§2.3).** A practice appears at most once in `adopted_practices`
+  (`duplicate_practice`).
 
 ## Activity identifiers
 
@@ -153,7 +156,20 @@ catalogue.
   `threat_analysis`, `security_checks`.
 
 A permanent refusal of another control, such as SCA notifications or the dependency policy
-(§6.3), cannot be recorded in v1: representing it is deferred to the catalogue activity.
+(§6.3), cannot be recorded in v1: representing it is deferred to issue #29.
+
+## Practice identifiers
+
+The closed list for `adopted_practices`: the identifiers of the practice catalogue,
+`core/catalogue.md` (§2.3). A test checks that the catalogue and the validator list the same
+identifiers.
+
+`bdd`, `tdd`, `full_mutation_testing`, `domain_driven_design`, `hexagonal_architecture`,
+`fitness_function`, `walking_skeleton`, `spike_before_stub`, `immutable_migrations`,
+`threat_modeling`, `agent_isolation`, `sbom`, `dast`.
+
+No practice is mandatory (§2.3): `adopted_practices: []` is valid. The field records which
+practices the project has adopted; it does not make their controls enforceable.
 
 ## Validator
 
@@ -203,13 +219,14 @@ A permanent refusal of another control, such as SCA notifications or the depende
 | `null_value` | 4 | A value is null |
 | `empty_string` | 4 | A string is empty or whitespace only |
 | `wrong_type` | 4 | A value of the wrong type (string for boolean, scalar for list, list for mapping, plain number for string) |
-| `invalid_value` | 4 | A value outside its enumeration, including wrong case, or an activity outside the closed list |
+| `invalid_value` | 4 | A value outside its enumeration, including wrong case, or an activity or practice outside its closed list |
 | `invalid_date` | 4 | Not a calendar date written `YYYY-MM-DD` |
 | `gap_justification_required` | 4 | Adopted profile lower than recommended, without justification |
 | `gap_justification_without_gap` | 4 | Justification present without a gap |
 | `unknown_provenance_requires_worst_value` | 4 | `provenance: unknown` with a value other than the most unfavorable |
 | `secret_scanning_not_derogable` | 4 | A permanent derogation of `secret_scanning` |
 | `duplicate_derogation` | 4 | A second permanent derogation of the same activity |
+| `duplicate_practice` | 4 | A practice listed more than once in `adopted_practices` |
 
 ## Parsing
 
@@ -224,3 +241,9 @@ depends on its published structure, incompatible changes require coordinated upd
 explicit compatibility handling; after operational adoption, incompatible changes require a
 new `schema_version` and migration guidance (§8.5). Tightening the format of `rules_version`
 (phase 3) or `methodology_version` (B2) follows the same criterion.
+
+Revisions during the initial implementation, each incompatible with files accepted before it;
+`schema_version` stays `1`:
+
+- Issue #30 added the required field `adopted_practices`: a file without it is rejected with
+  `missing_field`.

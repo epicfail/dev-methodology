@@ -486,6 +486,24 @@ CASES = [
         [("InvalidDate", "review_conditions.last_declared_check")],
     ),
     (
+        "values/practice-outside.yaml",
+        "a practice outside the catalogue",
+        sub(V2, ("  - threat_modeling\n", "  - pair_programming\n")),
+        [("InvalidValue", "adopted_practices[1]")],
+    ),
+    (
+        "values/practices-not-a-list.yaml",
+        "a single practice is still written as a list",
+        sub(V1, ("adopted_practices: []", "adopted_practices: tdd")),
+        [("WrongType", "adopted_practices")],
+    ),
+    (
+        "values/practice-as-mapping.yaml",
+        "a list item that is a mapping is not a practice identifier",
+        sub(V2, ("  - tdd\n", "  - tdd: adopted\n")),
+        [("WrongType", "adopted_practices[0]")],
+    ),
+    (
         "cross-field/gap-without-justification.yaml",
         "an adopted profile lower than recommended needs a justification",
         sub(
@@ -532,6 +550,12 @@ CASES = [
         "at most one derogation per activity",
         sub(V2, ("activity: external_flow_sheet", "activity: restoration_test")),
         [("DuplicateDerogation", "permanent_derogations[1].activity")],
+    ),
+    (
+        "cross-field/duplicate-practice.yaml",
+        "a practice is listed at most once",
+        sub(V2, ("  - threat_modeling\n", "  - tdd\n")),
+        [("DuplicatePractice", "adopted_practices[1]")],
     ),
     (
         "cross-field/derogation-missing-field.yaml",

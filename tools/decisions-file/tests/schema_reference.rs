@@ -1,5 +1,6 @@
 //! Acceptance criterion 5: the schema reference `schema-v1.md` and the schema encoded in the
-//! validator describe the same paths, values and error identifiers.
+//! validator describe the same paths, values and error identifiers; the practice identifiers
+//! are those of the catalogue `core/catalogue.md`.
 
 use std::collections::BTreeSet;
 
@@ -7,6 +8,8 @@ use decisions_file::ErrorId;
 use decisions_file::schema::{self, Field, Kind};
 
 const REFERENCE: &str = include_str!("../schema-v1.md");
+/// The practice catalogue, read from outside `tools/`.
+const CATALOGUE: &str = include_str!("../../../core/catalogue.md");
 
 /// Text of the `## <title>` section, up to the next `## ` heading.
 fn section(title: &str) -> &'static str {
@@ -44,7 +47,7 @@ fn schema_paths(fields: &[Field], prefix: &str, out: &mut BTreeSet<String>) {
 fn enum_values(fields: &[Field], out: &mut BTreeSet<&'static str>) {
     for field in fields {
         match &field.kind {
-            Kind::Enum(values) => out.extend(values.iter().copied()),
+            Kind::Enum(values) | Kind::EnumList(values) => out.extend(values.iter().copied()),
             Kind::Map(inner) | Kind::MapList(inner) => enum_values(inner, out),
             _ => {}
         }
@@ -65,17 +68,36 @@ fn reference_lists_every_allowed_value() {
     let mut values = BTreeSet::new();
     enum_values(schema::ROOT, &mut values);
     assert!(values.is_superset(&schema::ACTIVITIES.iter().copied().collect()));
+    assert!(values.is_superset(&schema::PRACTICES.iter().copied().collect()));
     let fields = section("Fields");
     let activities = section("Activity identifiers");
+    let practices = section("Practice identifiers");
     for value in values {
         let quoted = format!("`{value}`");
         let listed = if schema::ACTIVITIES.contains(&value) {
             activities.contains(&quoted)
+        } else if schema::PRACTICES.contains(&value) {
+            practices.contains(&quoted)
         } else {
             fields.contains(&quoted)
         };
         assert!(listed, "{value} is not in the reference");
     }
+}
+
+/// The practice identifiers are exactly those of the catalogue `core/catalogue.md`.
+#[test]
+fn practice_identifiers_match_the_catalogue() {
+    let practices: BTreeSet<String> = schema::PRACTICES
+        .iter()
+        .map(|practice| (*practice).to_owned())
+        .collect();
+    assert_eq!(
+        practices.len(),
+        schema::PRACTICES.len(),
+        "a practice identifier is repeated"
+    );
+    assert_eq!(first_cells(CATALOGUE), practices);
 }
 
 /// The error table lists exactly the identifiers the validator can report.

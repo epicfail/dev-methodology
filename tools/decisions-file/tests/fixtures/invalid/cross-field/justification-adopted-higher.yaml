@@ -18,6 +18,7 @@ profile:
   adopted: rigorous
   gap_justification: Kept from an earlier review.
 permanent_derogations: []
+adopted_practices: []
 agent_data_policy:
   allowed_providers:
     - example-provider-a

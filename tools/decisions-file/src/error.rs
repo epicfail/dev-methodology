@@ -35,11 +35,12 @@ pub enum ErrorId {
     UnknownProvenanceRequiresWorstValue,
     SecretScanningNotDerogable,
     DuplicateDerogation,
+    DuplicatePractice,
 }
 
 impl ErrorId {
     /// Every identifier, in the order of the schema reference.
-    pub const ALL: [ErrorId; 25] = [
+    pub const ALL: [ErrorId; 26] = [
         ErrorId::InvalidUtf8,
         ErrorId::EmptyDocument,
         ErrorId::SyntaxError,
@@ -65,6 +66,7 @@ impl ErrorId {
         ErrorId::UnknownProvenanceRequiresWorstValue,
         ErrorId::SecretScanningNotDerogable,
         ErrorId::DuplicateDerogation,
+        ErrorId::DuplicatePractice,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -96,6 +98,7 @@ impl ErrorId {
             }
             ErrorId::SecretScanningNotDerogable => "secret_scanning_not_derogable",
             ErrorId::DuplicateDerogation => "duplicate_derogation",
+            ErrorId::DuplicatePractice => "duplicate_practice",
         }
     }
 }

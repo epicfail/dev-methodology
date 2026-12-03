@@ -81,12 +81,12 @@ fn places(node: &Node, fields: &'static [Field], prefix: &[Step], out: &mut Vec<
                     });
                 }
             }
-            Kind::TextList => {
+            Kind::TextList | Kind::EnumList(_) => {
                 for index in 0..items(value).len() {
                     out.push(Place {
                         steps: [steps.as_slice(), &[Step::Index(index)]].concat(),
                         required_field: false,
-                        text: true,
+                        text: matches!(field.kind, Kind::TextList),
                     });
                 }
             }
@@ -145,8 +145,8 @@ fn ids_and_paths(root: &Node) -> Vec<(ErrorId, String)> {
 fn every_required_field_is_reported_missing() {
     let (root, places) = v2();
     let required: Vec<&Place> = places.iter().filter(|p| p.required_field).collect();
-    // 35 = required paths of schema v1 present in V2, without schema_version; update with the schema.
-    assert_eq!(required.len(), 35);
+    // 36 = required paths of schema v1 present in V2, without schema_version; update with the schema.
+    assert_eq!(required.len(), 36);
     for place in required {
         let mut doc = root.clone();
         remove(&mut doc, &place.steps);
@@ -163,8 +163,9 @@ fn every_required_field_is_reported_missing() {
 #[test]
 fn null_is_rejected_for_every_value() {
     let (root, places) = v2();
-    // 36 fields (gap_justification included), 2 derogation entries and 6 list items.
-    assert_eq!(places.len(), 44);
+    // 37 fields (gap_justification included), 2 derogation entries, 6 text list items and 2
+    // adopted practices.
+    assert_eq!(places.len(), 47);
     for null in ["null", "~", ""] {
         for place in &places {
             let mut doc = root.clone();

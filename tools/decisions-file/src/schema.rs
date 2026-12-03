@@ -39,6 +39,24 @@ pub const ACTIVITIES: &[&str] = &[
 /// The activity that can never be derogated (§4.3, §6.3).
 pub const NON_DEROGABLE: &str = "secret_scanning";
 
+/// Practice identifiers of the catalogue `core/catalogue.md` (§2.3); a test keeps the two
+/// lists equal.
+pub const PRACTICES: &[&str] = &[
+    "bdd",
+    "tdd",
+    "full_mutation_testing",
+    "domain_driven_design",
+    "hexagonal_architecture",
+    "fitness_function",
+    "walking_skeleton",
+    "spike_before_stub",
+    "immutable_migrations",
+    "threat_modeling",
+    "agent_isolation",
+    "sbom",
+    "dast",
+];
+
 /// Project factors P1–P3 with their allowed values, from least to most unfavorable.
 pub const FACTORS: &[(&str, &[&str])] = &[
     ("data", &["none", "ordinary", "sensitive"]),
@@ -60,6 +78,8 @@ pub enum Kind {
     Date,
     /// A list, possibly empty, of `Text` items.
     TextList,
+    /// A list, possibly empty, of `Enum` items.
+    EnumList(&'static [&'static str]),
     Map(&'static [Field]),
     /// A list, possibly empty, of mappings with the given fields.
     MapList(&'static [Field]),
@@ -130,6 +150,7 @@ pub const ROOT: &[Field] = &[
             required("review_when", Kind::Text),
         ]),
     ),
+    required("adopted_practices", Kind::EnumList(PRACTICES)),
     required(
         "agent_data_policy",
         Kind::Map(&[

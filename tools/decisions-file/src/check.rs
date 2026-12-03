@@ -132,6 +132,14 @@ fn check_node(node: &Node, kind: &Kind, path: &str, out: &mut Vec<Violation>) {
             }
             _ => out.push(wrong_type(path, node, "a list")),
         },
+        Kind::EnumList(allowed) => match &node.value {
+            Value::Seq(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    check_node(item, &Kind::Enum(allowed), &format!("{path}[{index}]"), out);
+                }
+            }
+            _ => out.push(wrong_type(path, node, "a list")),
+        },
         Kind::Map(fields) => check_map(node, fields, path, out),
         Kind::MapList(fields) => match &node.value {
             Value::Seq(items) => {
@@ -246,6 +254,32 @@ fn cross_field(root: &Node, out: &mut Vec<Violation>) {
                 ));
             }
             seen.push(activity);
+        }
+    }
+
+    // Adopted practices: each practice at most once.
+    if let Some(Node {
+        value: Value::Seq(items),
+        ..
+    }) = get(root, "adopted_practices")
+    {
+        let mut seen: Vec<&str> = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let Some(practice) = string(item) else {
+                continue;
+            };
+            if !schema::PRACTICES.contains(&practice) {
+                continue;
+            }
+            if seen.contains(&practice) {
+                out.push(Violation::new(
+                    ErrorId::DuplicatePractice,
+                    format!("adopted_practices[{index}]"),
+                    Some(item.line),
+                    format!("{practice} is already listed"),
+                ));
+            }
+            seen.push(practice);
         }
     }
 }
