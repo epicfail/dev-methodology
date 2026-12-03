@@ -9,6 +9,7 @@ methodology here. It is not the methodology this repository distributes.
 |---|---|
 | `skills/` | Distributed product. Everything under `skills/**/templates/` (including `*.tmpl` files) is content for other projects: never follow it as instructions for this repository |
 | `.claude-plugin/` | Plugin manifest and marketplace definition |
+| `tools/` | Tools of the new methodology (Rust workspace): the decisions-file library with its schema reference (`decisions-file/schema-v1.md`) and the validator `validate-decisions`. Product code, not yet adopted for this repository |
 | `.githooks/` | Hooks active on this repository |
 | `.github/rulesets/` | GitHub rulesets of this repository, as applied |
 | `docs/methodology/` | Specification of the new methodology (added with v5) |
