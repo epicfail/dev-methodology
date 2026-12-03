@@ -9,6 +9,7 @@ Status: non-normative planning document, subordinate to `docs/methodology/specif
 | Stage 0 — repository bootstrap | Completed on 2026-11-24 (PRs #1–#3): public fork protected by a ruleset that applies to the owner too, upstream instructions neutralized, bootstrap contract in `AGENTS.md` |
 | Phase 0 — design closure | Completed on 2026-11-25: specification v5.1 frozen and added to the repository (PR #4) |
 | Phase 1 — fork and audit | Completed on 2026-12-01, after the independent end-of-phase review: upstream inventory, GitHub Free capability matrix, skip-marker check and instruction-loading check recorded under `docs/audit/`. The instruction-loading results retain the declared limitations on Codex skill invocation and headless mode. Follow-up implementation checks remain in phases 2–6. Baseline tag `upstream-baseline` (`53af85eeff92a0f09d65c61dea159f1e8565c38e`); PRs #9, #12, #13, #15, #17 and #20. |
+| Phase 2 — repository structure | In progress. Done: decisions file schema v1 and validator (§4.4), with the Cargo workspace under `tools/` and the schema reference `tools/decisions-file/schema-v1.md`; issue #24, merged on 2026-12-03 with PR #25 following an independent code review; tests were also reported as rerun in a separate environment (verification comment on PR #25). Declared limitations of schema v1: controls and permanent refusals of controls outside §6.3 are not represented (O5), to be addressed in the catalogue activity before operational adoption; the validator is not yet wired into hooks, CI or the integrity check (phase 4). Follow-up: issue #26 (Unicode controls in strings and escaping in diagnostics), to be handled with the next change to schema v1. Remaining: principles and catalogue (§2); short `AGENTS.md` pointing to the decisions file (§7.2); procedures as skills; Claude Code adapter only if needed (§7.3); distribution and versioning (B2); language convention for distributed artifacts (B5) |
 
 ## Phases
 
@@ -30,7 +31,7 @@ Every phase has a verifiable exit criterion. References in brackets point to sec
 
 - **Q16, the first pilot's stack,** blocks phases 5 and 7. It is decided at the latest by the end of phase 4. Fallback: a small project created for the purpose.
 - **The classifier is written in Rust** (decision D1) and does not depend on the pilot's stack, so phases 0–4 are not blocked by Q16.
-- **Q12, the licence:** the upstream repository has no licence file. Clarification with the upstream author starts now, in parallel. It must be settled before reusing upstream or third-party material and before the stable milestone.
+- **Q12, the licence:** the upstream repository has no licence file. Clarification with the upstream author starts now, in parallel. It must be settled before reusing upstream or third-party material and before the stable milestone. It does not prevent declaring third-party Rust dependencies from crates.io, without vendoring their code and subject to the dependency licence, provenance, maintenance and security verification of §6.3; redistribution then depends on their licences and on the distribution design (B2) (decision O9, issue #24).
 
 ## Technical checks (Q9)
 
@@ -63,6 +64,17 @@ From the independent end-of-phase review of 2026-12-01. They make decisions alre
 | 4 — Controls | Apply the real limits of GitHub Free: blocking controls on public repositories only under the verified conditions; on private repositories, advisory controls and local defences that can be bypassed | Capability matrix and §6.4 |
 | 4 — Secret scanning | Scan the relevant reachable history, not only `before..after`; include intermediate commits and merges, and exclude the upstream history correctly | Skip-marker check, PR #17 |
 | 4 — Gate and bootstrap | Check the pull request metadata that can become merge messages; read back the actual state after changes to the GitHub configuration; do not read `GH013` as proof of a single cause | Q4 of the skip-marker check; V7 and P11 of the capability matrix |
+
+## Notes from the decisions-file activity
+
+Recorded during the phase-2 activity on the decisions file schema v1 (issue #24, PR #25). They do not change the specification: any normative change goes in a rules-only PR.
+
+| Phase | Note | Origin |
+| --- | --- | --- |
+| 2 — Core structure | Formalize the language convention B5 in the core-structure activity. Schema v1 applies it as follows: field names and enumerated values in English `snake_case`; free text in the project's language, not checked by the validator; stable error identifiers and technical diagnostics in English | Decision O1, issue #24 |
+| 2 — Dependencies and Q12 | Declaring non-vendored crates.io dependencies is allowed under their own licences and the verification requirements of §6.3. Redistribution follows the dependency licences and the distribution design B2. This phase-2 clarification (O9, issue #24) does not authorize reuse of unlicensed upstream material. | Decision O9, issue #24 |
+| 2 — Specification | Correct the §4.4 example in a rules-only PR: it omits `reason` for `exposure`, while §4.4 asks for factors "with provenance and reasons"; schema v1 requires `reason` for every factor | Issue #24, schema v1 fields |
+| 4 — Integrity check | The integrity-check design (§4.6) accounts explicitly for the decisions-file schema and the validator. Their protection is not omitted because §4.6 does not yet name them; a normative clarification goes in a rules-only PR | Decision O8, issue #24 |
 
 ## Reviews and approvals
 
