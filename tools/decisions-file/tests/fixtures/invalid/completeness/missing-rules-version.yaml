@@ -1,0 +1,27 @@
+schema_version: 1
+project_factors:
+  data:
+    value: ordinary
+    provenance: declared
+    reason: The tool stores only invented sample records.
+  exposure:
+    value: local
+    provenance: detected
+    reason: No network listener is configured.
+  impact:
+    value: recoverable
+    provenance: declared
+    reason: Lost data can be regenerated from the sample set.
+profile:
+  recommended: light
+  adopted: light
+permanent_derogations: []
+agent_data_policy:
+  allowed_providers: []
+  excluded_paths: []
+review_conditions:
+  last_declared_check: 2026-11-30
+  observable: []
+  declared: []
+agent_trailer: false
+methodology_version: "5.0"

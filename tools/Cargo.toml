@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["decisions-file", "validate-decisions"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+# Event parser only; see decisions-file/schema-v1.md, "Parsing".
+yaml-rust2 = { version = "=0.13.2", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,3 @@
+/target/
+# Cargo.lock is committed (issue #24), even where a global ignore file excludes it.
+!/Cargo.lock

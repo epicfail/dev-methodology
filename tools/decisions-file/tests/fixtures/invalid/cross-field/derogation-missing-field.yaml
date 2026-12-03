@@ -1,0 +1,42 @@
+schema_version: 1
+rules_version: r1-example
+project_factors:
+  data:
+    value: sensitive
+    provenance: declared
+    reason: The service keeps invented customer contact records.
+  exposure:
+    value: internet
+    provenance: detected
+    reason: A public endpoint is defined in the deployment manifest.
+  impact:
+    value: severe
+    provenance: declared
+    reason: An outage would stop order processing for the example shop.
+profile:
+  recommended: rigorous
+  adopted: intermediate
+  gap_justification: The example team has one maintainer; the gap is reviewed each quarter.
+permanent_derogations:
+  - activity: restoration_test
+    reason: The service keeps no state that needs restoring.
+    risk_accepted: A future stateful component could ship without a tested restore.
+    review_when: A database or persistent volume is added.
+  - activity: external_flow_sheet
+    reason: The project calls no external service.
+    review_when: Any outbound call to a third-party service is introduced.
+agent_data_policy:
+  allowed_providers:
+    - example-provider-a
+    - example-provider-b
+  excluded_paths:
+    - fixtures/private/**
+    - "*.secret.example"
+review_conditions:
+  last_declared_check: 2026-11-30
+  observable:
+    - A new runtime dependency appears in the lock file.
+  declared:
+    - The team starts handling payment data.
+agent_trailer: true
+methodology_version: "5.0"
