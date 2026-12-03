@@ -19,6 +19,7 @@ profile:
   recommended: rigorous
   adopted: rigorous
 permanent_derogations: []
+adopted_practices: []
 agent_data_policy:
   allowed_providers: []
   excluded_paths: []

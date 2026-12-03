@@ -51,7 +51,8 @@ pub struct Key {
 /// On failure returns the violations of the document group. A violation that prevents
 /// building the tree (encoding, no document, syntax, several documents, depth) is returned
 /// alone; a root that is not a mapping and the forbidden features (anchors, aliases, tags,
-/// merge keys, duplicate and non-scalar keys) are all collected and returned together.
+/// merge keys, duplicate and non-scalar keys, bidirectional controls) are all collected and
+/// returned together.
 pub fn parse(input: &[u8]) -> Result<Node, Vec<Violation>> {
     let text = std::str::from_utf8(input).map_err(|error| {
         let valid = &input[..error.valid_up_to()];
@@ -150,6 +151,17 @@ impl Builder {
                 let plain = style == TScalarStyle::Plain;
                 let path = self.child_path(Some(&text));
                 self.forbid_anchor_and_tag(&path, anchor, tag.as_ref(), line);
+                if let Some(control) = text.chars().find(|&c| is_bidi_control(c)) {
+                    self.violations.push(Violation::new(
+                        ErrorId::BidiControlNotAllowed,
+                        path,
+                        Some(line),
+                        format!(
+                            "bidirectional control U+{:04X} is not allowed",
+                            u32::from(control)
+                        ),
+                    ));
+                }
                 self.add(scalar(text, plain, line), line)?;
             }
             Event::SequenceStart(anchor, tag) => {
@@ -351,6 +363,13 @@ impl Builder {
             None => path,
         }
     }
+}
+
+/// Bidirectional embeddings, overrides and isolates (U+202A–U+202E, U+2066–U+2069): they can
+/// make a key or value display differently from what the validator reads. The marks U+200E,
+/// U+200F and U+061C are allowed.
+fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 fn scalar(text: String, plain: bool, line: usize) -> Node {

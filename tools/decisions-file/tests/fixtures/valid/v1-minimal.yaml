@@ -1,4 +1,4 @@
-# V1, minimal: empty lists, no profile gap, agent trailer off. All values are invented.
+# V1, minimal: empty lists (no adopted practice either), no profile gap, agent trailer off. All values are invented.
 schema_version: 1
 rules_version: r1-example
 project_factors:
@@ -18,6 +18,7 @@ profile:
   recommended: light
   adopted: light
 permanent_derogations: []
+adopted_practices: []
 agent_data_policy:
   allowed_providers: []
   excluded_paths: []

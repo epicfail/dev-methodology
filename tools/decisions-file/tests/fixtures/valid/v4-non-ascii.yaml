@@ -23,6 +23,7 @@ permanent_derogations:
     reason: Il progetto non ha superfici d'attacco proprie.
     risk_accepted: Una nuova interfaccia potrebbe entrare senza analisi delle minacce.
     review_when: Si aggiunge un'interfaccia pubblica.
+adopted_practices: []
 agent_data_policy:
   allowed_providers:
     - fornitore-esempio

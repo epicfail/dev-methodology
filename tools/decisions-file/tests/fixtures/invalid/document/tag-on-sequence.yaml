@@ -17,6 +17,7 @@ profile:
   recommended: light
   adopted: light
 permanent_derogations: !!seq []
+adopted_practices: []
 agent_data_policy:
   allowed_providers: []
   excluded_paths: []

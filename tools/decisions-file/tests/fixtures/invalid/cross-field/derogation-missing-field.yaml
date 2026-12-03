@@ -25,6 +25,9 @@ permanent_derogations:
   - activity: external_flow_sheet
     reason: The project calls no external service.
     review_when: Any outbound call to a third-party service is introduced.
+adopted_practices:
+  - tdd
+  - threat_modeling
 agent_data_policy:
   allowed_providers:
     - example-provider-a

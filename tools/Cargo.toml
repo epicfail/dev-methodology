@@ -4,6 +4,8 @@ members = ["decisions-file", "validate-decisions"]
 
 [workspace.package]
 edition = "2024"
+# Minimum supported Rust version, not a pinned toolchain.
+rust-version = "1.97"
 publish = false
 
 [workspace.dependencies]

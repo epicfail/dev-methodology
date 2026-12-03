@@ -13,7 +13,7 @@ const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 const VALID: &[(&str, &str)] = &[
     (
         "valid/v1-minimal.yaml",
-        "V1: empty lists, no gap and agent_trailer false are enough",
+        "V1: empty lists, adopted_practices included (no practice is mandatory), no gap and agent_trailer false are enough",
     ),
     (
         "valid/v2-full.yaml",
@@ -46,6 +46,14 @@ const VALID: &[(&str, &str)] = &[
     (
         "valid/bom-escaped.yaml",
         "an escaped U+FEFF in a double-quoted string is not a byte order mark and is accepted",
+    ),
+    (
+        "valid/bidi-marks.yaml",
+        "the marks U+200E, U+200F and U+061C are allowed; only bidirectional controls are rejected",
+    ),
+    (
+        "valid/nbsp-soft-hyphen.yaml",
+        "U+00A0 and U+00AD are accepted: escaping them in diagnostics is a presentation rule",
     ),
 ];
 
@@ -195,6 +203,50 @@ const INVALID: &[Case] = &[
         "document/bom-in-quoted-value.yaml",
         "a byte order mark inside a quoted value is rejected",
         &[(SyntaxError, "")],
+    ),
+    case(
+        "document/bidi-in-value.yaml",
+        "a right-to-left override in a value is rejected (#26)",
+        &[(BidiControlNotAllowed, "project_factors.data.reason")],
+    ),
+    case(
+        "document/bidi-in-key.yaml",
+        "isolates make a key look like agent_trailer; rejected (#26)",
+        &[(BidiControlNotAllowed, "\u{2066}agent_trailer\u{2069}")],
+    ),
+    case(
+        "document/bidi-escaped.yaml",
+        "an escaped bidirectional control is rejected too: the check reads the parsed value",
+        &[(BidiControlNotAllowed, "project_factors.exposure.reason")],
+    ),
+    case(
+        "document/bidi-before-version.yaml",
+        "a bidirectional control is reported alone, before an unsupported version",
+        &[(BidiControlNotAllowed, "project_factors.data.reason")],
+    ),
+    case(
+        "document/nbsp-after-key.yaml",
+        "a no-break space after a key makes another key, shown escaped (#26)",
+        &[
+            (UnknownKey, "agent_trailer\u{a0}"),
+            (MissingField, "agent_trailer"),
+        ],
+    ),
+    case(
+        "document/nbsp-before-key.yaml",
+        "a no-break space before a key makes another key, shown escaped (#26)",
+        &[
+            (UnknownKey, "\u{a0}agent_trailer"),
+            (MissingField, "agent_trailer"),
+        ],
+    ),
+    case(
+        "document/soft-hyphen-in-key.yaml",
+        "a soft hyphen inside a key makes another key, shown escaped (#26)",
+        &[
+            (UnknownKey, "agent_\u{ad}trailer"),
+            (MissingField, "agent_trailer"),
+        ],
     ),
     case(
         "version/missing.yaml",
@@ -362,6 +414,26 @@ const INVALID: &[Case] = &[
         &[(InvalidDate, "review_conditions.last_declared_check")],
     ),
     case(
+        "values/practice-outside.yaml",
+        "a practice outside the catalogue",
+        &[(InvalidValue, "adopted_practices[1]")],
+    ),
+    case(
+        "values/nbsp-after-value.yaml",
+        "a no-break space after an enumerated value makes it invalid, shown escaped (#26)",
+        &[(InvalidValue, "profile.adopted")],
+    ),
+    case(
+        "values/practices-not-a-list.yaml",
+        "a single practice is still written as a list",
+        &[(WrongType, "adopted_practices")],
+    ),
+    case(
+        "values/practice-as-mapping.yaml",
+        "a list item that is a mapping is not a practice identifier",
+        &[(WrongType, "adopted_practices[0]")],
+    ),
+    case(
         "cross-field/gap-without-justification.yaml",
         "an adopted profile lower than recommended needs a justification",
         &[(GapJustificationRequired, "profile.gap_justification")],
@@ -388,6 +460,11 @@ const INVALID: &[Case] = &[
         "cross-field/duplicate-derogation.yaml",
         "at most one derogation per activity",
         &[(DuplicateDerogation, "permanent_derogations[1].activity")],
+    ),
+    case(
+        "cross-field/duplicate-practice.yaml",
+        "a practice is listed at most once",
+        &[(DuplicatePractice, "adopted_practices[1]")],
     ),
     case(
         "cross-field/derogation-missing-field.yaml",
@@ -535,4 +612,73 @@ fn every_fixture_file_is_declared() {
     );
     assert_eq!(files_under("invalid"), declared_invalid);
     assert!(INVALID.iter().all(|case| !case.expect.is_empty()));
+}
+
+/// Issue #26: each of the nine bidirectional controls is rejected in a value.
+#[test]
+fn every_bidirectional_control_is_rejected() {
+    let v1 = String::from_utf8(read("valid/v1-minimal.yaml")).unwrap();
+    for control in ('\u{202a}'..='\u{202e}').chain('\u{2066}'..='\u{2069}') {
+        let input = v1.replace(
+            "only invented sample",
+            &format!("only in{control}vented sample"),
+        );
+        assert_eq!(
+            ids_and_paths(input.as_bytes()),
+            vec![(
+                BidiControlNotAllowed,
+                "project_factors.data.reason".to_owned()
+            )],
+            "U+{:04X}",
+            u32::from(control)
+        );
+    }
+}
+
+/// Issue #26: the output shows invisible characters in keys and values escaped, so a key or
+/// value that looks like a valid one is told apart.
+#[test]
+fn diagnostics_show_invisible_characters_escaped() {
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "invalid/document/bidi-in-key.yaml",
+            &[
+                r"bidi_control_not_allowed at \u{2066}agent_trailer\u{2069} (line 28): bidirectional control U+2066 is not allowed",
+            ],
+        ),
+        (
+            "invalid/document/nbsp-after-key.yaml",
+            &[
+                r"unknown_key at agent_trailer\u{a0} (line 28): unknown key; a misspelled key would drop a decision silently",
+                "missing_field at agent_trailer (line 1): required field is missing",
+            ],
+        ),
+        (
+            "invalid/document/nbsp-before-key.yaml",
+            &[
+                r"unknown_key at \u{a0}agent_trailer (line 28): unknown key; a misspelled key would drop a decision silently",
+                "missing_field at agent_trailer (line 1): required field is missing",
+            ],
+        ),
+        (
+            "invalid/document/soft-hyphen-in-key.yaml",
+            &[
+                r"unknown_key at agent_\u{ad}trailer (line 28): unknown key; a misspelled key would drop a decision silently",
+                "missing_field at agent_trailer (line 1): required field is missing",
+            ],
+        ),
+        (
+            "invalid/values/nbsp-after-value.yaml",
+            &[
+                r"invalid_value at profile.adopted (line 18): plain scalar `light\u{a0}` is not one of: light, intermediate, rigorous (case-sensitive)",
+            ],
+        ),
+    ];
+    for (file, expected) in cases {
+        let lines: Vec<String> = validate(&read(file))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(lines, *expected, "{file}");
+    }
 }
