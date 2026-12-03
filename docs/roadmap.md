@@ -9,11 +9,12 @@ Status: non-normative planning document, subordinate to `docs/methodology/specif
 | Stage 0 — repository bootstrap | Completed on 2026-11-24 (PRs #1–#3): public fork protected by a ruleset that applies to the owner too, upstream instructions neutralized, bootstrap contract in `AGENTS.md` |
 | Phase 0 — design closure | Completed on 2026-11-25: specification v5.1 frozen and added to the repository (PR #4) |
 | Phase 1 — fork and audit | Completed on 2026-12-01, after the independent end-of-phase review: upstream inventory, GitHub Free capability matrix, skip-marker check and instruction-loading check recorded under `docs/audit/`. The instruction-loading results retain the declared limitations on Codex skill invocation and headless mode. Follow-up implementation checks remain in phases 2–6. Baseline tag `upstream-baseline` (`53af85eeff92a0f09d65c61dea159f1e8565c38e`); PRs #9, #12, #13, #15, #17 and #20. |
-| Phase 2 — repository structure | In progress. Done: decisions file schema v1 and validator (§4.4), with the Cargo workspace under `tools/` and the schema reference `tools/decisions-file/schema-v1.md`; issue #24, merged on 2026-12-03 with PR #25 following an independent code review; tests were also reported as rerun in a separate environment (verification comment on PR #25). Done: core structure (§2), issue #30, merged on 2026-12-03 with PRs #31, #32 and #33, each after an independent review recorded in a "Verification record" comment on the PR: principles, practice catalogue with practice identifiers and language convention B5 under `core/`; the required field `adopted_practices` in schema v1, the rejection of bidirectional controls and escaped diagnostics (issue #26, closed by PR #32; the suite was also run with Rust 1.97, the minimum supported version); the `core/` row in `AGENTS.md`. The core part of the exit criterion is recorded in `docs/audit/core-independence.md`. Declared limitations of schema v1: controls and permanent refusals of controls outside §6.3 are not represented (O5); their representation is the subject of issue #29, to be closed before operational adoption of the decisions file; the validator is not yet wired into hooks, CI or the integrity check (phase 4). Remaining: short `AGENTS.md` pointing to the decisions file (§7.2); procedures as skills; Claude Code adapter only if needed (§7.3); distribution and versioning (B2); representation of controls (issue #29); correction of the §4.4 example (C17) |
+| Phase 2 — repository structure | In progress. Done: decisions file schema v1 and validator (§4.4), with the Cargo workspace under `tools/` and the schema reference `tools/decisions-file/schema-v1.md`; issue #24, merged on 2026-12-03 with PR #25 following an independent code review; tests were also reported as rerun in a separate environment (verification comment on PR #25). Done: core structure (§2), issue #30, merged on 2026-12-03 with PRs #31, #32 and #33, each after an independent review recorded in a "Verification record" comment on the PR: principles, practice catalogue with practice identifiers and language convention B5 under `core/`; the required field `adopted_practices` in schema v1, the rejection of bidirectional controls and escaped diagnostics (issue #26, closed by PR #32; the suite was also run with Rust 1.97, the minimum supported version); the `core/` row in `AGENTS.md`. The core part of the exit criterion is recorded in `docs/audit/core-independence.md`. Declared limitations of schema v1: controls and permanent refusals of controls outside §6.3 are not represented (O5); their representation is the subject of issue #29, to be closed before operational adoption of the decisions file; the validator is not yet wired into hooks, CI or the integrity check (phase 4). Remaining: the products listed in "Field test", divided by when they are needed |
+| Field test | Planned on 2026-12-03 (D6), in two steps, on the first pilot project (D5); the owner creates its repository |
 
 ## Phases
 
-Every phase has a verifiable exit criterion. References in brackets point to sections of the specification.
+Every phase has a verifiable exit criterion. References in brackets point to sections of the specification. From 2026-12-03 the order of the work follows the field test (D6, next section); the goals and exit criteria of the phases do not change.
 
 | Phase | Goal | Products | Depends on | Exit criterion |
 | --- | --- | --- | --- | --- |
@@ -27,9 +28,38 @@ Every phase has a verifiable exit criterion. References in brackets point to sec
 | **7. First pilot** | Test the full cycle on a real project | At least one real feature from request to merge; anomaly log; new scenarios from unexpected events | Phase 6; Q16 | **Milestone 1.0 experimental** (§8.1) |
 | **8. Second pilot and stabilization** | Test portability and extension | Second pilot in a different language and with a different visibility from the first; procedure for new tech packages, tested by creating the second package; documented limitations | Phase 7 | **Stable milestone** (§8.1); licence decided (Q12) |
 
+## Field test
+
+An early test on the first pilot project (D5), in two steps, before phases 3–7 are complete. It changes the order of the work: the goals and exit criteria of the phases stay, and specification v5.1 does not change.
+
+| Step | Content | Test | Position in the phases |
+| --- | --- | --- | --- |
+| 1 — The chain | On the pilot repository only: the decisions file, checked by the existing validator; secret scanning, local and on push; one required check on pull requests; a short `AGENTS.md`. The profile is declared by hand. As in "Adopting components of the new methodology" in `AGENTS.md`, applied to the pilot: the check first runs as advisory and becomes required only after it has worked correctly, and a written emergency procedure for a broken required check exists before it becomes required. The content of the procedure is decided in step 1 | (1) A real change made by the agent, from request to merge. (2) A deliberate attempt to break a rule, with synthetic data. The attempt counts only if it makes a check configured as required fail and GitHub refuses the merge, and only if nobody, the owner included, can bypass the rules. A check that fails but lets the merge through does not count | After the phase-2 products needed for step 1. It brings forward a minimal part of phase 4: local hook, push-triggered secret scanning, one required check |
+| 2 — Proportionate rigor | A minimal classifier with few rules; the level computed for each change; the first specific activity of §6.3; issue #29 in minimal form | Changes of different kinds get different levels, as the scenarios expect: at least one documentation-only change, one functional change and one change that touches security or dependencies | After step 1. It brings forward a minimal part of phase 3 (classifier) and the first specific activity of §6.3 |
+
+Declared limits:
+
+- Step 1 is a partial test of the chain. It is not operational adoption of the decisions file in the sense of §4.4, and it does not count towards milestone 1.0 (§8.1).
+- Step 1 has no integrity check (§4.6): a pull request can change a check together with the code it checks. A passing test shows that the chain works, not that it resists a pull request built to replace it.
+- Step 2 does not meet the exit criterion of phase 3: the classifier has only a few rules.
+- After the test, phases 3–7 continue with their goals and exit criteria. The first pilot of phase 7 is the same project.
+
+Remaining products of phase 2, divided by when they are needed:
+
+| Product | Needed | Reason |
+| --- | --- | --- |
+| Short `AGENTS.md` pointing to the decisions file (§7.2), minimal, with a `CLAUDE.md` that imports it | Before step 1 | Step 1 installs it on the pilot; a `CLAUDE.md` that imports `AGENTS.md` worked in Claude Code (instruction-loading check, L2) |
+| Distribution and versioning (B2), minimal: the pilot uses the validator and the files at a recorded commit of this repository | Before step 1 | The test must run a known version of the validator and of the instructions |
+| Procedures as skills, minimal: the PR block with the change level (§3.6) and the first specific activity of §6.3 | Before step 2 | Step 2 needs the agent to apply the computed level in the same way at every change |
+| Representation of controls (issue #29), minimal | Before step 2 | Step 2 includes it (D6) |
+| Full distribution (B2): skill paths for each agent, packaging, versioning scheme | After the test | One pilot with one recorded version does not need it |
+| Other procedures as skills; removal of the upstream files under `skills/` (C16) | After the test | The test shows which procedures are needed |
+| Claude Code adapter beyond the import (§7.3) | After the test | Only if the pilot shows a need; the import is enough so far (instruction-loading check, L2) |
+| Correction of the §4.4 example (C17) | After the test | It does not affect the test: the pilot's decisions file follows `tools/decisions-file/schema-v1.md` |
+
 ## Critical dependencies
 
-- **Q16, the first pilot's stack,** blocks phases 5 and 7. It is decided at the latest by the end of phase 4. Fallback: a small project created for the purpose.
+- **Q16, the first pilot's stack:** decided on 2026-12-03 (D5). It no longer blocks phases 5 and 7.
 - **The classifier is written in Rust** (decision D1) and does not depend on the pilot's stack, so phases 0–4 are not blocked by Q16.
 - **Q12, the licence:** the upstream repository has no licence file. Clarification with the upstream author starts now, in parallel. It must be settled before reusing upstream or third-party material and before the stable milestone. It does not prevent declaring third-party Rust dependencies from crates.io, without vendoring their code and subject to the dependency licence, provenance, maintenance and security verification of §6.3; redistribution then depends on their licences and on the distribution design (B2) (decision O9, issue #24).
 
@@ -84,7 +114,7 @@ Recorded during the phase-2 activity on the core structure (issue #30, PRs #31�
 | --- | --- | --- |
 | 2 — Distribution (B2) | The core files refer to the path and the section numbers of the specification. The distribution must make these references resolvable in the projects that adopt the methodology | Owner, review of PR #31 |
 | 2 — Distribution (B2) | The schema-reference test of the decisions-file crate reads `core/catalogue.md`, outside `tools/`. The distribution keeps tools and core together, or the test is adapted | Owner, plan of PR #32 |
-| 2 — Specification | The correction of the §4.4 example (C17) is still to do, in a rules-only PR. Besides the missing `reason` for `exposure` (note above), the example has a top-level `review_when` where schema v1 has `review_conditions`, and `repository`, `approved_by` and `approved_on`, which schema v1 excludes; it has no `adopted_practices`. Its `controls` entry depends on issue #29 | Issue #30, C17 |
+| 2 — Specification | The correction of the §4.4 example (C17) is still to do, in a rules-only PR. Besides the missing `reason` for `exposure` (note above), the example has a top-level `review_when` where schema v1 has `review_conditions`, and `repository`, `approved_by` and `approved_on`, which schema v1 excludes; it has no `adopted_practices`. Its `controls` entry depends on issue #29. The same rules-only PR updates the status of Q16 in §10 of the specification: still "Open" there, decided with D5 | Issue #30, C17 |
 
 ## Reviews and approvals
 
@@ -92,6 +122,28 @@ Recorded during the phase-2 activity on the core structure (issue #30, PRs #31�
 - After the phase-0 freeze, every rules-only PR that modifies the specification requires an independent review of its final diff and supporting evidence before merge. The end-of-phase review does not replace it.
 - Review prompts ask to separate problems demonstrable from the text from those that only a practical test can confirm, and to propose a concrete test for the latter.
 - The owner approves every merge and every change to this roadmap.
+
+### Rigor of work on this repository (D7)
+
+From 2026-12-03. The rules above on pull requests that change the specification or control artifacts stay valid. Every plan states which row its activity falls into.
+
+| Type of change | Plan | Independent review | Verification record | Evidence |
+| --- | --- | --- | --- | --- |
+| Typo, link, roadmap status | No; scope stated in the PR | No | No | Diff |
+| Product documentation, catalogue, non-binding skill, substantive change to the roadmap | Short | Only if a relevant meaning changes | If a review is done | Comparison with the specification, or a usage test |
+| Ordinary code without high risk | Short, before the code | On the result, if the risk justifies it | If a review is done | Tests of the changed behavior |
+| Specification, `AGENTS.md`, decisions-file schema and validator, hooks, gate, classifier, other controls | Yes | Mandatory, on the final diff | Yes | Positive and negative tests of the control |
+| Credentials, sensitive data, permissions, critical dependencies | Yes | Yes, on the result | Yes | Evidence targeted at the security property |
+
+A verification record is a "Verification record" comment on the pull request, published before the merge.
+
+Signals that bring back more rigor:
+
+- a check declared blocking that does not block;
+- a classification that is not repeatable;
+- a real defect that gets through;
+- a rule in the pilot that differs from the approved one;
+- an action of the agent that was not authorized.
 
 ## How work proceeds
 
@@ -108,7 +160,10 @@ Recorded during the phase-2 activity on the core structure (issue #30, PRs #31�
 | D1 | Language of the classification script | Rust for the classifier and the decisions-file validator; Bash for hooks. Phases 0–4 are not blocked by Q16 |
 | D2 | v4 draft items | Reviewed in phase 0; v5.1 contains only approved or open items |
 | D3 | Start of the fork | In parallel with phase 0: public fork with baseline tag, two test repositories (public and private), loading test in Claude Code and Codex |
-| D4 | Q16, first pilot's stack | Decided at the latest by the end of phase 4 |
+| D4 | Q16, first pilot's stack | Decided at the latest by the end of phase 4. Done on 2026-12-03: D5 |
+| D5 | Q16, first pilot | A small command-line program to record personal expenses, in Rust, on a public repository, with invented data only. It is the case of the §4.4 example, with an expected light profile. The owner creates the repository. The second pilot uses a different language and a private repository (§8.1) |
+| D6 | Order of the work | Field test in two steps on the first pilot, before phases 3–7 are complete (see "Field test"). Specification v5.1 and the goals and exit criteria of the phases do not change |
+| D7 | Rigor of work on this repository | Criterion by type of change, from 2026-12-03 (see "Reviews and approvals") |
 
 ## Candidates to evaluate (not decided)
 
@@ -126,7 +181,7 @@ Recorded during the phase-2 activity on the core structure (issue #30, PRs #31�
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | Endless design: version 5.1 without code | The document improves, nothing is tested | v5.1 frozen against further preventive design reviews; changes only from concrete problems found in phases 1–8 |
-| Q16 stays undefined | Milestone 1.0 experimental out of reach | Decide Q16 by phase 4 (D4); fallback: a small project created for the purpose |
+| Q16 stays undefined | Milestone 1.0 experimental out of reach | Resolved: Q16 decided on 2026-12-03 (D5) |
 | Agent behavior changes between versions | Qualification to repeat; instructions no longer loaded | Minimum versions recorded; quick regression subset at every update (§7.5) |
 | GitHub Actions minutes on private repositories | Interrupted jobs or costs | Measured in phase 1 (capability matrix, V9): each job is billed rounded up to a whole minute, so the number of jobs counts more than their length. Without a payment method, Actions stops when the included usage is consumed, the secret-scanning job included (E19). Few short jobs; usage monitored; a job that did not run reported as incomplete coverage; possibly a runner on the owner's machine |
 | Platform capabilities different from the documentation | Declared guarantees that are not true | Practical tests in phase 1 and bypass attempts in phase 4 |
