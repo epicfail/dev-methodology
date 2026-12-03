@@ -4,7 +4,7 @@ From §2.3 of the specification (`docs/methodology/specification.md`); where thi
 
 No practice in the catalogue is mandatory in itself. Section 6.3 requires **results** (general guarantees and specific activities); a practice is one way to obtain them, chosen per project and per change. For example, STRIDE is one way to carry out the proportionate threat analysis required by 6.3.
 
-A practice is selected per project. Once adopted, its controls and blocking rules bind like any other (6.3). Each practice has a stable identifier for use in the decisions file.
+Once adopted, a practice's controls and blocking rules bind like any other (6.3). Each practice has a stable identifier for use in the decisions file.
 
 | Identifier | Practice | Useful when | Main cost or limit |
 | --- | --- | --- | --- |
