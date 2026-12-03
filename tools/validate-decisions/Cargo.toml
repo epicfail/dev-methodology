@@ -1,0 +1,12 @@
+[package]
+name = "validate-decisions"
+version = "0.1.0"
+description = "Command-line validator for the decisions file, schema v1"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+decisions-file = { path = "../decisions-file" }
+
+[lints]
+workspace = true
