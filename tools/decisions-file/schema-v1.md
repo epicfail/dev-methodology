@@ -44,6 +44,11 @@ Types follow the YAML 1.2 core schema, read conservatively.
   the start and one inside a quoted string, is a `syntax_error`. The escape `\uFEFF` in a
   double-quoted string is accepted: it puts the character in the value, and the file itself
   contains no byte order mark.
+- **Bidirectional controls.** The embeddings, overrides and isolates U+202A–U+202E and
+  U+2066–U+2069 are rejected in every key and value (`bidi_control_not_allowed`): they can make
+  text display in an order different from the one the validator reads. The check reads the
+  value after parsing, so the escape `\u202E` in a double-quoted string is rejected too. The
+  marks U+200E, U+200F and U+061C are allowed.
 - **Keys.** Keys are plain or quoted scalars; a mapping or list used as a key is rejected
   (`non_scalar_key`). A quoted key and the same key unquoted are the same key. Only the plain
   key `<<` is a merge key; a quoted `"<<"` is an ordinary, unknown key.
@@ -74,6 +79,9 @@ Types follow the YAML 1.2 core schema, read conservatively.
   against resource exhaustion; the schema needs 3 levels.
 - Positions are reported as lines only; column numbers are not reported.
 - The file size is not limited by the validator.
+- YAML comments are not checked, because the parser discards them. A bidirectional control in
+  a comment can make the comment text display differently from its bytes; it cannot change
+  what the validator reads.
 
 ## Fields
 
@@ -179,9 +187,16 @@ practices the project has adopted; it does not make their controls enforceable.
   version; one line per violation on standard output. `2`: usage or read error (no argument,
   more than one, a path that does not exist or cannot be read, a directory), on standard error.
 - Line format: `<id> at <path> (line <n>): <message>`. The whole document is shown as
-  `(document)`. The identifier and path are stable; the English message is not. Control and
-  invisible formatting characters copied from the file are escaped (`\n`, `\u{feff}`), so a
-  violation is always one line.
+  `(document)`. The identifier and path are stable; the English message is not.
+- Escaping (issue #26): the path and the message are written with Rust's `str::escape_debug`,
+  so a violation is always one line and an invisible character in a key or value shows.
+  Escaped: control characters, every whitespace character other than the space (U+0020) and
+  every format character (category Cf), such as U+00AD, U+200E, U+200F, U+061C and U+FEFF
+  (`\n`, `\u{a0}`, `\u{feff}`). Letters stay readable, accented ones included. `escape_debug`
+  also escapes the double quote (`\"`), the apostrophe (`\'`) and the backslash (`\\`), and a
+  combining mark at the start of a path. Escaping is a presentation rule: a character is not
+  rejected because it is shown escaped. Character categories come from the Unicode tables of
+  the Rust standard library the validator is built with; `rust-version` 1.97 is the minimum.
 - Order: for each mapping, unknown keys in file order, then fields in the order of the table
   above; then the cross-field rules. The same input always gives the same output.
 - Stages: the first stage that fails is the only one reported. Syntax and structural errors,
@@ -189,8 +204,8 @@ practices the project has adopted; it does not make their controls enforceable.
   the document is structurally valid, and before any semantic check.
   1. Encoding, byte order mark, YAML syntax, number of documents, depth: the first such error
      is reported alone.
-  2. Root not a mapping, anchors, aliases, tags, merge keys, duplicate and non-scalar keys: all
-     reported together.
+  2. Root not a mapping, anchors, aliases, tags, merge keys, duplicate and non-scalar keys,
+     bidirectional controls: all reported together.
   3. `schema_version`: reported alone when absent or unsupported, whatever semantic defects the
      file also has.
   4. Fields and cross-field rules (semantic checks): all violations.
@@ -213,6 +228,7 @@ practices the project has adopted; it does not make their controls enforceable.
 | `alias_not_allowed` | 2 | An alias (`*name`) |
 | `tag_not_allowed` | 2 | An explicit tag (`!!str`, `!name`) |
 | `merge_key_not_allowed` | 2 | A merge key (`<<`) |
+| `bidi_control_not_allowed` | 2 | A key or value contains a bidirectional control (U+202A–U+202E, U+2066–U+2069), written raw or as an escape |
 | `unsupported_schema_version` | 3 | `schema_version` absent, or not the plain integer `1` |
 | `unknown_key` | 4 | A key that the schema does not define at that level |
 | `missing_field` | 4 | A required field is absent |
@@ -247,3 +263,5 @@ Revisions during the initial implementation, each incompatible with files accept
 
 - Issue #30 added the required field `adopted_practices`: a file without it is rejected with
   `missing_field`.
+- Issue #26 rejects bidirectional controls in keys and values (`bidi_control_not_allowed`): a
+  file that contains one is rejected.

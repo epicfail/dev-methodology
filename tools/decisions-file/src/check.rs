@@ -398,7 +398,7 @@ fn wrong_type(path: &str, node: &Node, expected: &str) -> Violation {
 fn describe(node: &Node) -> String {
     match &node.value {
         Value::Scalar { text, plain: true } => format!("plain scalar `{text}`"),
-        Value::Scalar { text, plain: false } => format!("string \"{text}\""),
+        Value::Scalar { text, plain: false } => format!("string `{text}`"),
         Value::Seq(_) => "a list".to_owned(),
         Value::Map(_) => "a mapping".to_owned(),
     }

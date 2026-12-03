@@ -3,6 +3,7 @@ name = "decisions-file"
 version = "0.1.0"
 description = "Parser and schema v1 validator for the decisions file (specification §4.4)"
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]

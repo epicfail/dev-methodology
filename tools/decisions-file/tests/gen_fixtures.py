@@ -22,6 +22,10 @@ V1_SOURCE = (valid / "v1-minimal.yaml").read_text(encoding="utf-8")
 # Written with chr(): this source contains no raw byte order mark.
 BOM = chr(0xFEFF)
 ESCAPE = chr(92) + "uFEFF"  # the six characters of the YAML escape
+# Issue #26: bidirectional controls (rejected), marks (allowed), characters shown escaped.
+RLO, LRI, PDI = chr(0x202E), chr(0x2066), chr(0x2069)
+LRM, RLM, ALM = chr(0x200E), chr(0x200F), chr(0x061C)
+NBSP, SHY = chr(0xA0), chr(0xAD)
 
 
 def body(name):
@@ -90,6 +94,28 @@ DERIVED_VALID = {
         (
             "reason: No network listener is configured.",
             'reason: "No network list' + ESCAPE + 'ener is configured."',
+        ),
+    ),
+    "bidi-marks.yaml": sub(
+        V1_SOURCE,
+        (
+            V1_HEADER,
+            "# The marks U+200E, U+200F and U+061C in free text are accepted; only embeddings, overrides and isolates are rejected. Invented values.\n",
+        ),
+        (
+            "only invented sample records.",
+            "only invented" + LRM + " sample" + RLM + " records" + ALM + ".",
+        ),
+    ),
+    "nbsp-soft-hyphen.yaml": sub(
+        V1_SOURCE,
+        (
+            V1_HEADER,
+            "# A no-break space (U+00A0) and a soft hyphen (U+00AD) in free text are accepted; diagnostics only show them escaped. Invented values.\n",
+        ),
+        (
+            "No network listener is configured.",
+            "No network" + NBSP + "listener is con" + SHY + "figured.",
         ),
     ),
 }
@@ -274,6 +300,58 @@ CASES = [
             ),
         ),
         [("SyntaxError", DOC)],
+    ),
+    (
+        "document/bidi-in-value.yaml",
+        "a right-to-left override in a value is rejected (#26)",
+        sub(V1, ("only invented sample", "only in" + RLO + "vented sample")),
+        [("BidiControlNotAllowed", "project_factors.data.reason")],
+    ),
+    (
+        "document/bidi-in-key.yaml",
+        "isolates make a key look like agent_trailer; rejected (#26)",
+        sub(V1, ("agent_trailer: false", LRI + "agent_trailer" + PDI + ": false")),
+        [("BidiControlNotAllowed", "\\u{2066}agent_trailer\\u{2069}")],
+    ),
+    (
+        "document/bidi-escaped.yaml",
+        "an escaped bidirectional control is rejected too: the check reads the parsed value",
+        sub(
+            V1,
+            (
+                "reason: No network listener is configured.",
+                'reason: "No network list' + chr(92) + 'u202Eener is configured."',
+            ),
+        ),
+        [("BidiControlNotAllowed", "project_factors.exposure.reason")],
+    ),
+    (
+        "document/bidi-before-version.yaml",
+        "a bidirectional control is reported alone, before an unsupported version",
+        sub(
+            V1,
+            ("schema_version: 1", "schema_version: 2"),
+            ("only invented sample", "only in" + RLO + "vented sample"),
+        ),
+        [("BidiControlNotAllowed", "project_factors.data.reason")],
+    ),
+    (
+        "document/nbsp-after-key.yaml",
+        "a no-break space after a key makes another key, shown escaped (#26)",
+        sub(V1, ("agent_trailer: false", "agent_trailer" + NBSP + ": false")),
+        [("UnknownKey", "agent_trailer\\u{a0}"), ("MissingField", "agent_trailer")],
+    ),
+    (
+        "document/nbsp-before-key.yaml",
+        "a no-break space before a key makes another key, shown escaped (#26)",
+        sub(V1, ("agent_trailer: false", NBSP + "agent_trailer: false")),
+        [("UnknownKey", "\\u{a0}agent_trailer"), ("MissingField", "agent_trailer")],
+    ),
+    (
+        "document/soft-hyphen-in-key.yaml",
+        "a soft hyphen inside a key makes another key, shown escaped (#26)",
+        sub(V1, ("agent_trailer: false", "agent_" + SHY + "trailer: false")),
+        [("UnknownKey", "agent_\\u{ad}trailer"), ("MissingField", "agent_trailer")],
     ),
     (
         "version/missing.yaml",
@@ -490,6 +568,12 @@ CASES = [
         "a practice outside the catalogue",
         sub(V2, ("  - threat_modeling\n", "  - pair_programming\n")),
         [("InvalidValue", "adopted_practices[1]")],
+    ),
+    (
+        "values/nbsp-after-value.yaml",
+        "a no-break space after an enumerated value makes it invalid, shown escaped (#26)",
+        sub(V1, ("  adopted: light", "  adopted: light" + NBSP)),
+        [("InvalidValue", "profile.adopted")],
     ),
     (
         "values/practices-not-a-list.yaml",
