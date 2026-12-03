@@ -9,7 +9,7 @@ Status: non-normative planning document, subordinate to `docs/methodology/specif
 | Stage 0 — repository bootstrap | Completed on 2026-11-24 (PRs #1–#3): public fork protected by a ruleset that applies to the owner too, upstream instructions neutralized, bootstrap contract in `AGENTS.md` |
 | Phase 0 — design closure | Completed on 2026-11-25: specification v5.1 frozen and added to the repository (PR #4) |
 | Phase 1 — fork and audit | Completed on 2026-12-01, after the independent end-of-phase review: upstream inventory, GitHub Free capability matrix, skip-marker check and instruction-loading check recorded under `docs/audit/`. The instruction-loading results retain the declared limitations on Codex skill invocation and headless mode. Follow-up implementation checks remain in phases 2–6. Baseline tag `upstream-baseline` (`53af85eeff92a0f09d65c61dea159f1e8565c38e`); PRs #9, #12, #13, #15, #17 and #20. |
-| Phase 2 — repository structure | In progress. Done: decisions file schema v1 and validator (§4.4), with the Cargo workspace under `tools/` and the schema reference `tools/decisions-file/schema-v1.md`; issue #24, merged on 2026-12-03 with PR #25 following an independent code review; tests were also reported as rerun in a separate environment (verification comment on PR #25). Declared limitations of schema v1: controls and permanent refusals of controls outside §6.3 are not represented (O5), to be addressed in the catalogue activity before operational adoption; the validator is not yet wired into hooks, CI or the integrity check (phase 4). Follow-up: issue #26 (Unicode controls in strings and escaping in diagnostics), to be handled with the next change to schema v1. Remaining: principles and catalogue (§2); short `AGENTS.md` pointing to the decisions file (§7.2); procedures as skills; Claude Code adapter only if needed (§7.3); distribution and versioning (B2); language convention for distributed artifacts (B5) |
+| Phase 2 — repository structure | In progress. Done: decisions file schema v1 and validator (§4.4), with the Cargo workspace under `tools/` and the schema reference `tools/decisions-file/schema-v1.md`; issue #24, merged on 2026-12-03 with PR #25 following an independent code review; tests were also reported as rerun in a separate environment (verification comment on PR #25). Done: core structure (§2), issue #30, merged on 2026-12-03 with PRs #31, #32 and #33, each after an independent review recorded in a "Verification record" comment on the PR: principles, practice catalogue with practice identifiers and language convention B5 under `core/`; the required field `adopted_practices` in schema v1, the rejection of bidirectional controls and escaped diagnostics (issue #26, closed by PR #32; the suite was also run with Rust 1.97, the minimum supported version); the `core/` row in `AGENTS.md`. The core part of the exit criterion is recorded in `docs/audit/core-independence.md`. Declared limitations of schema v1: controls and permanent refusals of controls outside §6.3 are not represented (O5); their representation is the subject of issue #29, to be closed before operational adoption of the decisions file; the validator is not yet wired into hooks, CI or the integrity check (phase 4). Remaining: short `AGENTS.md` pointing to the decisions file (§7.2); procedures as skills; Claude Code adapter only if needed (§7.3); distribution and versioning (B2); representation of controls (issue #29); correction of the §4.4 example (C17) |
 
 ## Phases
 
@@ -71,10 +71,20 @@ Recorded during the phase-2 activity on the decisions file schema v1 (issue #24,
 
 | Phase | Note | Origin |
 | --- | --- | --- |
-| 2 — Core structure | Formalize the language convention B5 in the core-structure activity. Schema v1 applies it as follows: field names and enumerated values in English `snake_case`; free text in the project's language, not checked by the validator; stable error identifiers and technical diagnostics in English | Decision O1, issue #24 |
+| 2 — Core structure | Formalize the language convention B5 in the core-structure activity. Schema v1 applies it as follows: field names and enumerated values in English `snake_case`; free text in the project's language, not checked by the validator; stable error identifiers and technical diagnostics in English. Done in `core/language.md` (issue #30, C15) | Decision O1, issue #24 |
 | 2 — Dependencies and Q12 | Declaring non-vendored crates.io dependencies is allowed under their own licences and the verification requirements of §6.3. Redistribution follows the dependency licences and the distribution design B2. This phase-2 clarification (O9, issue #24) does not authorize reuse of unlicensed upstream material. | Decision O9, issue #24 |
 | 2 — Specification | Correct the §4.4 example in a rules-only PR: it omits `reason` for `exposure`, while §4.4 asks for factors "with provenance and reasons"; schema v1 requires `reason` for every factor | Issue #24, schema v1 fields |
 | 4 — Integrity check | The integrity-check design (§4.6) accounts explicitly for the decisions-file schema and the validator. Their protection is not omitted because §4.6 does not yet name them; a normative clarification goes in a rules-only PR | Decision O8, issue #24 |
+
+## Notes from the core-structure activity
+
+Recorded during the phase-2 activity on the core structure (issue #30, PRs #31–#33). They do not change the specification: any normative change goes in a rules-only PR.
+
+| Phase | Note | Origin |
+| --- | --- | --- |
+| 2 — Distribution (B2) | The core files refer to the path and the section numbers of the specification. The distribution must make these references resolvable in the projects that adopt the methodology | Owner, review of PR #31 |
+| 2 — Distribution (B2) | The schema-reference test of the decisions-file crate reads `core/catalogue.md`, outside `tools/`. The distribution keeps tools and core together, or the test is adapted | Owner, plan of PR #32 |
+| 2 — Specification | The correction of the §4.4 example (C17) is still to do, in a rules-only PR. Besides the missing `reason` for `exposure` (note above), the example has a top-level `review_when` where schema v1 has `review_conditions`, and `repository`, `approved_by` and `approved_on`, which schema v1 excludes; it has no `adopted_practices`. Its `controls` entry depends on issue #29 | Issue #30, C17 |
 
 ## Reviews and approvals
 
@@ -88,6 +98,7 @@ Recorded during the phase-2 activity on the decisions file schema v1 (issue #24,
 - **Session start:** read `AGENTS.md`, this roadmap and the open issues; propose the next activity and a plan; list the decisions that need the owner.
 - **Work items:** an issue is created when an activity becomes concretely plannable (§5.3). No milestones are created in advance.
 - **Branches and PRs:** one branch and one PR per activity. The agent stops before committing changes to control artifacts and whenever a decision is needed; the owner pushes and merges.
+- **Working materials:** drafts, review texts and intermediate evidence are kept in a separate, unpublished folder outside the repository; the repository holds the results and the records.
 - **Specification:** frozen. It changes only for concrete problems found in phases 1–8, through rules-only PRs.
 
 ## Decisions taken
