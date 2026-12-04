@@ -60,8 +60,8 @@ On pull request #3:
 
 ## Results
 
-- **Test 2 passed.** A check configured as required failed, GitHub refused the merge on the server, and no bypass applied to anyone, the owner included. While the same check was advisory, the same pull request stayed mergeable: the refusal came from the requirement, not from the failing check alone.
-- **Test 1 passed, with one defect that no check caught.** A change requested by the owner went from request to merge, with the required check passing. `Cargo.lock` was left out of the change and nothing in the chain noticed it (see the defects below). It matches to the letter the signal "a real defect that gets through" of "Rigor of work on this repository (D7)" in the roadmap. It is judged of low weight, because the program has no dependencies. It is deferred to [issue #4](https://github.com/epicfail/dm-pilot-expenses/issues/4) of the pilot and will be one of the cases of step 2, as a change that touches dependencies.
+- **Test 2 passed, on the recorded evidence.** Public evidence: `gate` failed on pull request #2; the ruleset requires `gate` and has no bypass actors; pull request #2 was closed without merging and its commit is not in `main`. Evidence held by the owner, kept outside the repository and not independently verified: the REST merge endpoint refused the merge with HTTP 405, and while the same check was advisory the same pull request was mergeable (`UNSTABLE`). On that evidence, the refusal came from the requirement, not from the failing check alone.
+- **Test 1 passed, with one defect that no check caught.** A change requested by the owner went from request to merge, with the required check passing. `Cargo.lock` was left out of the change and nothing in the chain noticed it (see the defects below). It matches to the letter the signal "a real defect that gets through" of "Rigor of work on this repository (D7)" in the roadmap. It is judged of low weight, because the program has no dependencies. It is deferred to [issue #4](https://github.com/epicfail/dm-pilot-expenses/issues/4) of the pilot for step 2. Adding a lockfile when there are no dependencies does not by itself demonstrate an M4 dependency change or a higher change level.
 
 ## Defects found before and during the test
 
@@ -102,7 +102,7 @@ By the owner's decision in the plan of step 1, the files were written directly i
 
 - **No adoption, no milestone.** It is not operational adoption of the decisions file (§4.4) and does not count towards milestone 1.0 (§8.1).
 - **No resistance to a replaced check.** It does not show that the chain resists a pull request built to replace a check. Pull request #2 left the workflows unchanged; without an integrity check, a pull request can change them.
-- **No secret was pushed.** On GitHub, `secret-scan` ran only on clean histories. Its detection and the refusal of scanner configuration files were shown locally, on scratch repositories. Push protection was not exercised.
+- **No secret-detection case was exercised on GitHub.** The `secret-scan` jobs passed on the tested histories; this does not prove that no secret was pushed. Detection of synthetic secrets and refusal of scanner configuration files were reproduced locally. Push protection was not exercised.
 - **Instructions and tool rules cannot be told apart.** The session of pull request #3 ran in auto mode with the owner's local permission rules, which are not versioned:
   - `git push` and `gh pr merge` denied;
   - reading of some folders with credentials denied;
