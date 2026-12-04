@@ -1,0 +1,13 @@
+[package]
+name = "classify-change"
+version = "0.1.0"
+description = "Minimal change classifier (specification §3.3, §3.4, §3.6) for step 2 of the field test"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+decisions-file = { path = "../decisions-file" }
+
+[lints]
+workspace = true

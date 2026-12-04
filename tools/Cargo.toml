@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["decisions-file", "validate-decisions"]
+members = ["classify-change", "decisions-file", "validate-decisions"]
 
 [workspace.package]
 edition = "2024"

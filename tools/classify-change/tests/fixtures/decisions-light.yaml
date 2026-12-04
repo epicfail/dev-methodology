@@ -1,0 +1,30 @@
+# A valid decisions file (schema v1) with a light adopted profile. Invented values.
+schema_version: 1
+methodology_version: "test"
+rules_version: "0123456789abcdef0123456789abcdef01234567"
+project_factors:
+  data:
+    value: ordinary
+    provenance: declared
+    reason: "Invented sample records only"
+  exposure:
+    value: local
+    provenance: declared
+    reason: "A local tool with no network service"
+  impact:
+    value: recoverable
+    provenance: declared
+    reason: "Errors can be fixed by hand"
+profile:
+  recommended: light
+  adopted: light
+permanent_derogations: []
+adopted_practices: []
+agent_data_policy:
+  allowed_providers: []
+  excluded_paths: []
+review_conditions:
+  observable: []
+  declared: []
+  last_declared_check: 2026-12-01
+agent_trailer: false
