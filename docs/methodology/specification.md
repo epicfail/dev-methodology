@@ -1,4 +1,4 @@
-# Software development methodology with AI agents — v5.1
+# Software development methodology with AI agents — v5.2
 
 Status: frozen at the end of phase 0 (2026-11-25). This file is the source of truth for the methodology; it changes only through pull requests, and only for concrete problems found during implementation, technical checks or pilot projects.
 
@@ -6,7 +6,7 @@ Status: frozen at the end of phase 0 (2026-11-25). This file is the source of tr
 
 This document describes a software development methodology for projects in which AI agents write all or part of the code, supervised by one or more people. It covers requirements, technical decisions, work management, implementation, verification, security and code maintenance.
 
-The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.1: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12.
+The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.2: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in section 13.
 
 **Scope.** The methodology applies to:
 
@@ -186,9 +186,11 @@ Change factors are assessed for every change (PR). File paths are a signal, not 
 
 | Value | Includes |
 | --- | --- |
-| Form | Documentation, comments, formatting, interface text without effects on behavior |
-| Logic | Program behavior: functions, calculations, refactoring; also changes to tests only, because removing or weakening a test reduces verification |
-| Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); release or infrastructure configuration that touches credentials or permissions |
+| Form | Documentation, comments, formatting, interface text without effects on behavior; build, tool and repository configuration that changes neither the program's behavior, the execution or effectiveness of tests, nor a control, such as an ignore pattern for build output or a lockfile added without changing the resolved versions |
+| Logic | Program behavior: functions, calculations, refactoring; configuration that changes program behavior or the execution or effectiveness of tests; also changes to tests only, because removing or weakening a test reduces verification |
+| Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); configuration that touches credentials or permissions, or changes the behavior of a control |
+
+**External input** is data supplied from outside the context controlled by the person who runs the program (its operator): for example, requests from network clients, input supplied by another process (including through standard input), or files received from third parties. Arguments, options and text entered directly by the operator of a program with local exposure (P2), environment variables set by that operator, and data files written and controlled only by the program are not external input. If those values or files are supplied or modified by another actor or process, they are external input. For programs with non-local exposure, client-supplied values are external input regardless of the interface.
 
 **M2 — Data affected by the change.** Which project-relevant data (as defined in P1) the change handles differently, whether stored, processed in memory, displayed or transmitted. What counts is the effect of the change, not the component or files touched: P1 describes the project, M2 the change.
 
@@ -222,7 +224,7 @@ Critical characteristics are recorded separately from the value, as signals and 
 
 | Group | Includes | Detection |
 | --- | --- | --- |
-| Sensitive function | Security and cryptography; untrusted input; access to credentials, files, environment variables | Declared |
+| Sensitive function | The change uses the dependency for security or cryptography, for external input, or to access credentials, files or environment variables. What counts is the use in the change, not every capability of the dependency | Declared |
 | Executes code | At install, build or test time | Partly automatic |
 | Identity and provenance | Suspicious or little-used name (slopsquatting); changed or unverified source; unpinned version | Mostly automatic |
 | Status | Known vulnerabilities; abandoned or unsupported project | Automatic, with context assessment |
@@ -341,28 +343,23 @@ Secret scanning is the only control in the minimum threshold. It also covers cre
 - YAML format, in a separate file versioned in the repository, readable by hooks and CI.
 - The agent instructions file (AGENTS.md) does not summarize it: it points to it. One source, no copy to keep aligned.
 - The file changes only through pull requests, in rules-only PRs (4.6).
-- It contains: project factors P1–P3 with provenance and reasons; recommended and adopted profiles, with the justification for any gap; the rules version; permanent derogations with their review condition; the agent data policy (6.3); the date of the last check of the review conditions (3.5).
+- It contains: project factors P1–P3 with provenance and reasons; recommended and adopted profiles, with the justification for any gap; the rules version; permanent derogations with their review condition; the adopted catalogue practices (2.3); the agent data policy (6.3); the date of the last check of the review conditions (3.5).
 - The file has a versioned schema and is validated before every check. If it is invalid, incomplete or has an unsupported schema version, the checks fail: less rigorous defaults are never applied silently.
 
-Illustrative example (field names not final):
+Illustrative example, with the fields of schema v1; values in angle brackets are placeholders. The representation of controls (6.3) in this file is not yet defined.
 
 ```yaml
 schema_version: 1
 methodology_version: 0.5.0
 rules_version: <identifier of the rules content>
-repository:
-  platform: github
-  plan: free
-  visibility: private          # determines the available guarantees (6.4)
 project_factors:
   data:     { value: ordinary,    provenance: declared, reason: "Spending amounts and categories" }
-  exposure: { value: local,       provenance: declared }
+  exposure: { value: local,       provenance: declared, reason: "Used only on the owner's computer" }
   impact:   { value: recoverable, provenance: declared, reason: "Errors are visible and can be fixed by hand" }
 profile:
   recommended: light
   adopted: light
-controls:
-  secret_scanning: { class: essential, status: adopted }   # minimum threshold
+adopted_practices: []
 permanent_derogations:
   - activity: <activity from 6.3>
     reason: "<reason tied to the nature of the project>"
@@ -371,15 +368,13 @@ permanent_derogations:
 agent_data_policy:
   allowed_providers: [anthropic, openai]
   excluded_paths: [".env", "secrets/**", "tests/fixtures/real/**"]
-review_when:
+review_conditions:
   observable:
     - "configuration exposing a service on a public port"
   declared:
     - "the application is exposed on the Internet"
   last_declared_check: <date>
 agent_trailer: false
-approved_by: <owner>
-approved_on: <date>
 ```
 
 ### 4.5 Foundation of rules
@@ -456,7 +451,7 @@ Phases are types of activity, not a rigid sequence: each one is activated and si
 - **Spike** only where there is real uncertainty.
 - **ADR** with decision, rejected alternatives and reasons.
 
-**Tech packages.** There is no default stack. An optional tech package, one per stack, provides the concrete commands through which the methodology applies to that stack. It is used only if the chosen stack matches. The first version includes one, for the first pilot project (stack still to be defined, Q16). A documented procedure describes how to create and qualify a new package (8.1).
+**Tech packages.** There is no default stack. An optional tech package, one per stack, provides the concrete commands through which the methodology applies to that stack. It is used only if the chosen stack matches. The first version includes one, for the first pilot project (Rust, Q16). A documented procedure describes how to create and qualify a new package (8.1).
 
 **Capabilities required of a package.** Defined as results, not as specific commands or techniques.
 
@@ -896,7 +891,7 @@ def test_export_csv_one_row_per_expense():
 
 ## 10. Open questions
 
-Three questions remain open: Q9, Q12 and Q16. Q17 and Q18, left in draft by v5, were closed in v5.1. Numbering from earlier versions is kept; closed questions stay listed with their outcome.
+Two questions remain open: Q9 and Q12. Q17 and Q18, left in draft by v5, were closed in v5.1; Q16 was closed in v5.2. Numbering from earlier versions is kept; closed questions stay listed with their outcome.
 
 | # | Question | Status | Section |
 | --- | --- | --- | --- |
@@ -915,7 +910,7 @@ Three questions remain open: Q9, Q12 and Q16. Q17 and Q18, left in draft by v5, 
 | Q13 | When to recommend agent isolation | Closed for the first version (v3); residual-risk warning approved in v5 | 7.8 |
 | Q14 | Test verification when alteration is not applicable | Closed (v3, v4): "not verifiable" outcome, alternative verification or owner-approved derogation | 6.1 |
 | Q15 | Completion criterion | Closed (v3, v4): milestones and scope of the stable version; exit criterion approved in v5 | 8.1 |
-| Q16 | Project and language of the first pilot | **Open**: not yet definable | 5.2, 8.1 |
+| Q16 | Project and language of the first pilot | Closed (v5.2): a small command-line program to record personal expenses, in Rust, on a public repository with invented data only | 5.2, 8.1 |
 | Q17 | SBOM, DAST and OWASP ASVS: not covered by the phase-0 decisions | Closed (v5.1): catalogue practices; ASVS as a versioned reference | 2.3, 6.3 |
 | Q18 | Class of the guarantees and activities required by 6.3 | Closed (v5.1): essential for the change | 4.2 |
 
@@ -969,3 +964,16 @@ v5.1 applies the corrections from the final GPT-6 review of v5 and the roadmap, 
 | 12 | 10 | Q9 extended: skip markers, skipped or failed jobs, expected source of required checks | A |
 
 From v5.1 the methodology is frozen against further preventive design reviews. Later changes come only from concrete problems found during implementation, technical checks or pilot projects.
+
+## 13. Changes after the field test (v5.2)
+
+v5.2 corrects problems found in phase 2 and in the field test on the first pilot project, as approved on 5 December 2026. Origin: **Field test** = step 2 of the field test on the first pilot project; **Schema v1** = differences found when schema v1 of the decisions file was written; **Pilot** = the choice of the first pilot project.
+
+| # | Section | Change | Origin |
+| --- | --- | --- | --- |
+| 1 | 3.3 | M4, sensitive function: what counts is the use the change makes of the dependency, not every capability of the dependency | Field test |
+| 2 | 3.3 | M1: configuration that changes neither behavior, the execution or effectiveness of tests, nor a control is form; configuration that changes behavior or the execution or effectiveness of tests is logic; configuration that touches credentials or permissions, or changes a control, is security | Field test |
+| 3 | 3.3 | External input defined after the M1 table; the sensitive function of M4 uses the same term in place of "untrusted input" | Field test |
+| 4 | 4.4 | Example aligned with schema v1: a reason for every factor, review conditions, adopted practices; platform data, approval and controls removed; the representation of controls stated as not yet defined | Schema v1 |
+| 5 | 4.4 | The decisions file also contains the adopted catalogue practices | Schema v1 |
+| 6 | 5.2, 10 | Q16 closed: the first pilot project | Pilot |
