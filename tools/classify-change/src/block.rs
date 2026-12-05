@@ -1,9 +1,10 @@
 //! Reads the classification block (format in `README.md`).
 //!
-//! The YAML is parsed with the tree parser of the decisions-file crate, so the block follows
-//! the same lexical rules: one document, a mapping at the root, no anchors, aliases, tags,
-//! merge keys or duplicate keys, no bidirectional controls. Every problem found is reported,
-//! not only the first one.
+//! The YAML is parsed with the tree parser of the decisions-file crate, so the block has its
+//! UTF-8, document and structural restrictions: one document, a mapping at the root, no
+//! anchors, aliases, tags, merge keys, duplicate keys or bidirectional controls. The scalar-type
+//! checks of the decisions-file schema do not apply: every scalar is read as text. Every
+//! problem found is reported, not only the first one.
 
 use decisions_file::{Key, Node, Value};
 
