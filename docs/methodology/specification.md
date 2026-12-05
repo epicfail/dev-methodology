@@ -186,11 +186,11 @@ Change factors are assessed for every change (PR). File paths are a signal, not 
 
 | Value | Includes |
 | --- | --- |
-| Form | Documentation, comments, formatting, interface text without effects on behavior; build, tool and repository configuration that changes neither the program's behavior nor a control, such as an ignore pattern for build output or a lockfile added without changing the resolved versions |
-| Logic | Program behavior: functions, calculations, refactoring; configuration that changes behavior; also changes to tests only, because removing or weakening a test reduces verification |
+| Form | Documentation, comments, formatting, interface text without effects on behavior; build, tool and repository configuration that changes neither the program's behavior, the execution or effectiveness of tests, nor a control, such as an ignore pattern for build output or a lockfile added without changing the resolved versions |
+| Logic | Program behavior: functions, calculations, refactoring; configuration that changes program behavior or the execution or effectiveness of tests; also changes to tests only, because removing or weakening a test reduces verification |
 | Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); configuration that touches credentials or permissions, or changes the behavior of a control |
 
-**External input** is data that the program receives from a source other than the person who runs it, such as the network, other processes, or files and messages produced by others. Arguments, options and text typed by the person who runs a program with local exposure (P2) are not external input.
+**External input** is data supplied from outside the context controlled by the person who runs the program (its operator): for example, requests from network clients, input supplied by another process (including through standard input), or files received from third parties. Arguments, options and text entered directly by the operator of a program with local exposure (P2), environment variables set by that operator, and data files written and controlled only by the program are not external input. If those values or files are supplied or modified by another actor or process, they are external input. For programs with non-local exposure, client-supplied values are external input regardless of the interface.
 
 **M2 — Data affected by the change.** Which project-relevant data (as defined in P1) the change handles differently, whether stored, processed in memory, displayed or transmitted. What counts is the effect of the change, not the component or files touched: P1 describes the project, M2 the change.
 
@@ -972,7 +972,7 @@ v5.2 corrects problems found in phase 2 and in the field test on the first pilot
 | # | Section | Change | Origin |
 | --- | --- | --- | --- |
 | 1 | 3.3 | M4, sensitive function: what counts is the use the change makes of the dependency, not every capability of the dependency | Field test |
-| 2 | 3.3 | M1: configuration that changes neither behavior nor a control is form; configuration that changes behavior is logic; configuration that touches credentials or permissions, or changes a control, is security | Field test |
+| 2 | 3.3 | M1: configuration that changes neither behavior, the execution or effectiveness of tests, nor a control is form; configuration that changes behavior or the execution or effectiveness of tests is logic; configuration that touches credentials or permissions, or changes a control, is security | Field test |
 | 3 | 3.3 | External input defined after the M1 table; the sensitive function of M4 uses the same term in place of "untrusted input" | Field test |
 | 4 | 4.4 | Example aligned with schema v1: a reason for every factor, review conditions, adopted practices; platform data, approval and controls removed; the representation of controls stated as not yet defined | Schema v1 |
 | 5 | 4.4 | The decisions file also contains the adopted catalogue practices | Schema v1 |
