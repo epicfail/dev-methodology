@@ -88,9 +88,11 @@ result:
 - **Missing and unknown (§3.6).** A field that is absent or not filled in (empty, `null`, `~`)
   makes the calculation refused. An `unknown` value counts as the most unfavorable one; an
   `unknown` answer counts as yes.
-- **YAML.** The block is parsed with the parser of the decisions file and follows its lexical
-  rules (`../decisions-file/schema-v1.md`, "Lexical rules"): one document, no anchors, aliases,
-  tags, merge keys or duplicate keys, no bidirectional controls. `yes` and `no` are strings.
+- **YAML.** The block uses the decisions-file parser and its UTF-8, document and structural
+  restrictions: one document, no anchors, aliases, tags, merge keys, duplicate keys or
+  bidirectional controls. It does not apply the decisions-file schema's scalar-type checks:
+  unquoted YAML numbers and booleans in `rules_version` and `reason` are accepted as scalar
+  text. `yes` and `no` are strings.
 - **Unknown fields** are refused at every level, so that a misspelled field cannot drop a value.
 
 ## Calculation
