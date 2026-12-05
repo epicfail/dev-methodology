@@ -1,0 +1,13 @@
+# Refused for two reasons: an unknown field and a value outside the allowed list. Invented values.
+rules_version: "0123456789abcdef0123456789abcdef01234567"
+factors:
+  m1: {value: form, provenance: declared, reason: "Documentation only"}
+  m2: {value: none, provenance: declared, reason: "No data handling changes"}
+  m3: {value: revert, provenance: declared, reason: "A revert is enough"}
+  m4: {value: none, provenance: detected, reason: "Manifest and lockfile unchanged"}
+  m5: {value: none, provenance: declared, reason: "Not a factor"}
+signals:
+  external_data_flow: {value: maybe, provenance: declared, reason: "Not a valid answer"}
+conditions:
+  alters_behavior: {value: no, provenance: declared, reason: "Text only"}
+  changes_control_artifact: {value: no, provenance: detected, reason: "No control file in the diff"}

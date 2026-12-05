@@ -1,0 +1,386 @@
+//! Minimal change classifier of the methodology (specification §3.3, §3.4, §3.6), written for
+//! step 2 of the field test (`docs/roadmap.md`, "Field test"). It does not meet the exit
+//! criterion of phase 3.
+//!
+//! [`compute`] reads a classification block and the project's decisions file. The block holds
+//! the factor values that the agent declares and the owner confirms; the decisions file gives
+//! the adopted profile and the rules version. The result is the change level, the effective
+//! level and the decisive factors. The thresholds are in [`rules`]. The block format is
+//! described in `README.md` next to this crate.
+//!
+//! The calculation does not prove that the declared values are true (§3.6).
+
+mod block;
+pub mod rules;
+
+use std::fmt;
+
+/// Change level (§3.3), from the least to the most demanding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    Minimum,
+    Ordinary,
+    High,
+}
+
+/// Adopted profile and effective level (§3.2, §3.4), from the least to the most demanding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Profile {
+    Light,
+    Intermediate,
+    Rigorous,
+}
+
+/// M1, area touched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum M1 {
+    Form,
+    Logic,
+    Security,
+    Unknown,
+}
+
+/// M2, data affected by the change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum M2 {
+    None,
+    Ordinary,
+    Sensitive,
+    Unknown,
+}
+
+/// M3, reversibility.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum M3 {
+    Revert,
+    Procedure,
+    Irreversible,
+    Unknown,
+}
+
+/// M4, dependencies: none, change to existing dependencies, significant introduction or
+/// change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum M4 {
+    None,
+    Existing,
+    Significant,
+    Unknown,
+}
+
+/// Answer to a yes-or-no question: a signal, an applicability condition or a critical
+/// characteristic of M4.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Yes,
+    No,
+    Unknown,
+}
+
+impl Answer {
+    /// An unknown answer counts as yes (§3.6).
+    pub const fn counts_as_yes(self) -> bool {
+        !matches!(self, Answer::No)
+    }
+}
+
+/// What made the effective level what it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decisive {
+    M1,
+    M2,
+    M3,
+    M4,
+    ExternalDataFlow,
+    Profile,
+}
+
+impl Decisive {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Decisive::M1 => "m1",
+            Decisive::M2 => "m2",
+            Decisive::M3 => "m3",
+            Decisive::M4 => "m4",
+            Decisive::ExternalDataFlow => "external_data_flow",
+            Decisive::Profile => "profile",
+        }
+    }
+}
+
+impl Level {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Level::Minimum => "minimum",
+            Level::Ordinary => "ordinary",
+            Level::High => "high",
+        }
+    }
+}
+
+impl Profile {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Profile::Light => "light",
+            Profile::Intermediate => "intermediate",
+            Profile::Rigorous => "rigorous",
+        }
+    }
+}
+
+/// Result of the calculation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub change_level: Level,
+    pub effective_level: Profile,
+    /// The factors and the signal that reach the change level, when the change level sets
+    /// the effective level, followed by `Profile` when the adopted profile sets it. In the
+    /// order m1, m2, m3, m4, external data flow, profile.
+    pub decisive: Vec<Decisive>,
+    pub licence_decision_required: bool,
+}
+
+impl Outcome {
+    /// The `result` section of the block, as YAML, ending with a newline.
+    pub fn to_yaml(&self) -> String {
+        let decisive: Vec<&str> = self.decisive.iter().map(|d| d.as_str()).collect();
+        format!(
+            "result:\n  change_level: {}\n  effective_level: {}\n  decisive: [{}]\n  licence_decision_required: {}\n",
+            self.change_level.as_str(),
+            self.effective_level.as_str(),
+            decisive.join(", "),
+            if self.licence_decision_required {
+                "yes"
+            } else {
+                "no"
+            },
+        )
+    }
+}
+
+/// Stable identifiers of the reasons for refusing a calculation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorId {
+    /// The decisions file is not valid against schema v1; the validator's violation follows.
+    InvalidDecisionsFile,
+    /// The block is not a well-formed YAML mapping, or uses a feature the parser rejects.
+    InvalidYaml,
+    /// A required field is absent or not filled in (§3.6: "missing").
+    MissingField,
+    UnknownField,
+    InvalidValue,
+    /// "unknown" is a declaration: its provenance cannot be `detected` (§3.6, §3.7).
+    UnknownRequiresDeclared,
+    /// `critical` is given for an M4 value other than `significant`.
+    CriticalNotAllowed,
+    /// A change to a control artifact is always M1 = security (§3.6).
+    ControlArtifactRequiresSecurity,
+    /// The block's rules version differs from the one in the decisions file.
+    RulesVersionMismatch,
+}
+
+impl ErrorId {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ErrorId::InvalidDecisionsFile => "invalid_decisions_file",
+            ErrorId::InvalidYaml => "invalid_yaml",
+            ErrorId::MissingField => "missing_field",
+            ErrorId::UnknownField => "unknown_field",
+            ErrorId::InvalidValue => "invalid_value",
+            ErrorId::UnknownRequiresDeclared => "unknown_requires_declared",
+            ErrorId::CriticalNotAllowed => "critical_not_allowed",
+            ErrorId::ControlArtifactRequiresSecurity => "control_artifact_requires_security",
+            ErrorId::RulesVersionMismatch => "rules_version_mismatch",
+        }
+    }
+}
+
+/// One reason why the calculation is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub id: ErrorId,
+    /// Field path in the block, such as `factors.m4.critical.status`; empty for the whole
+    /// block. Diagnostics about the decisions file use `(decisions file)`.
+    pub path: String,
+    /// 1-based line in the block, when known.
+    pub line: Option<usize>,
+    /// English technical diagnostic; not part of the stable interface. Text copied from the
+    /// input is escaped.
+    pub message: String,
+}
+
+impl Diagnostic {
+    pub(crate) fn new(
+        id: ErrorId,
+        path: impl Into<String>,
+        line: Option<usize>,
+        message: impl Into<String>,
+    ) -> Self {
+        Diagnostic {
+            id,
+            path: path.into(),
+            line,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    /// `<id> at <path> (line <n>): <message>` on one line; the whole block is `(block)`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = if self.path.is_empty() {
+            "(block)"
+        } else {
+            &self.path
+        };
+        write!(f, "{} at {}", self.id.as_str(), path.escape_debug())?;
+        if let Some(line) = self.line {
+            write!(f, " (line {line})")?;
+        }
+        write!(f, ": {}", self.message)
+    }
+}
+
+/// Text copied from the input, escaped so that it cannot split or disguise an output line.
+pub(crate) fn shown(text: &str) -> String {
+    text.escape_debug().to_string()
+}
+
+/// Computes the result for a classification block and a decisions file.
+///
+/// The calculation is refused, with every diagnostic found, when the decisions file is not
+/// valid, when the block is invalid or incomplete, or when the two give different rules
+/// versions. The same input always gives the same output.
+pub fn compute(block: &[u8], decisions: &[u8]) -> Result<Outcome, Vec<Diagnostic>> {
+    let mut diagnostics = Vec::new();
+    let project = read_decisions(decisions, &mut diagnostics);
+    let input = block::read(block, &mut diagnostics);
+    let (Some(project), Some(input)) = (project, input) else {
+        return Err(diagnostics);
+    };
+    if input.rules_version != project.rules_version {
+        return Err(vec![Diagnostic::new(
+            ErrorId::RulesVersionMismatch,
+            "rules_version",
+            Some(input.rules_version_line),
+            format!(
+                "the block gives {}, the decisions file gives {}",
+                shown(&input.rules_version),
+                shown(&project.rules_version)
+            ),
+        )]);
+    }
+    Ok(classify(&input, project.profile))
+}
+
+struct Project {
+    profile: Profile,
+    rules_version: String,
+}
+
+/// Validates the decisions file with the schema v1 validator, then reads the adopted profile
+/// and the rules version.
+fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Project> {
+    let refuse = |diagnostics: &mut Vec<Diagnostic>, message: String| {
+        diagnostics.push(Diagnostic::new(
+            ErrorId::InvalidDecisionsFile,
+            "(decisions file)",
+            None,
+            message,
+        ));
+    };
+    let root = match decisions_file::parse(input) {
+        Ok(root) => root,
+        Err(violations) => {
+            for violation in violations {
+                refuse(diagnostics, violation.to_string());
+            }
+            return None;
+        }
+    };
+    let violations = decisions_file::check(&root);
+    if !violations.is_empty() {
+        for violation in violations {
+            refuse(diagnostics, violation.to_string());
+        }
+        return None;
+    }
+    // A valid file has both fields; the fallback only keeps the function total.
+    let profile = match scalar_at(&root, &["profile", "adopted"]) {
+        Some("light") => Profile::Light,
+        Some("intermediate") => Profile::Intermediate,
+        Some("rigorous") => Profile::Rigorous,
+        _ => {
+            refuse(diagnostics, "profile.adopted cannot be read".into());
+            return None;
+        }
+    };
+    let Some(rules_version) = scalar_at(&root, &["rules_version"]) else {
+        refuse(diagnostics, "rules_version cannot be read".into());
+        return None;
+    };
+    Some(Project {
+        profile,
+        rules_version: rules_version.to_owned(),
+    })
+}
+
+fn scalar_at<'a>(node: &'a decisions_file::Node, path: &[&str]) -> Option<&'a str> {
+    let mut node = node;
+    for key in path {
+        let decisions_file::Value::Map(entries) = &node.value else {
+            return None;
+        };
+        node = &entries.iter().find(|(k, _)| k.text == *key)?.1;
+    }
+    match &node.value {
+        decisions_file::Value::Scalar { text, .. } => Some(text),
+        _ => None,
+    }
+}
+
+/// The calculation proper: §3.3 for the change level, §3.4 for the effective level.
+fn classify(input: &block::Input, profile: Profile) -> Outcome {
+    let critical = input.critical.is_some_and(|c| {
+        c.sensitive_function.counts_as_yes()
+            || c.executes_code.counts_as_yes()
+            || c.identity_provenance.counts_as_yes()
+            || c.status.counts_as_yes()
+    });
+    let licence = input.critical.map_or(Answer::Unknown, |c| c.licence);
+    let levels = [
+        (Decisive::M1, rules::m1(input.m1), true),
+        (Decisive::M2, rules::m2(input.m2), true),
+        (Decisive::M3, rules::m3(input.m3), true),
+        (Decisive::M4, rules::m4(input.m4, critical), true),
+        (
+            Decisive::ExternalDataFlow,
+            rules::external_data_flow(input.external_data_flow),
+            // An absent signal raises nothing, so it is never decisive.
+            input.external_data_flow.counts_as_yes(),
+        ),
+    ];
+    let change_level = levels
+        .iter()
+        .map(|&(_, level, _)| level)
+        .max()
+        .unwrap_or(Level::Minimum);
+    let effective_level = rules::effective_level(profile, change_level);
+    let mut decisive = Vec::new();
+    if rules::corresponding_profile(change_level) == effective_level {
+        for (factor, level, active) in levels {
+            if active && level == change_level {
+                decisive.push(factor);
+            }
+        }
+    }
+    if profile == effective_level {
+        decisive.push(Decisive::Profile);
+    }
+    Outcome {
+        change_level,
+        effective_level,
+        decisive,
+        licence_decision_required: rules::licence_decision_required(input.m4, licence),
+    }
+}
