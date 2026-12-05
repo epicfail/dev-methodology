@@ -26,7 +26,7 @@ In the pilot:
 
 | Pull request | Content |
 |---|---|
-| [#5](https://github.com/epicfail/dm-pilot-expenses/pull/5), control files only | `docs/classification.md`, the procedure: the questions of §3.7, the value definitions of §3.3 copied verbatim, the block, how to run `compute`, the pull request description with a line "Not applied in step 2", and the dependency verification. `AGENTS.md` points to it and lists it among the control files of its rule 8. `rules_version` in `decisions.yaml` is the merge commit of pull request #38 |
+| [#5](https://github.com/epicfail/dm-pilot-expenses/pull/5), control files only | `docs/classification.md`, the procedure: the M1–M4 questions of §3.7 and the relevant value definitions of §3.3, reproduced verbatim, the block, how to run `compute`, the pull request description with a line "Not applied in step 2", and the dependency verification. `AGENTS.md` points to it and lists it among the control files of its rule 8. `rules_version` in `decisions.yaml` is the merge commit of pull request #38 |
 | [#6](https://github.com/epicfail/dm-pilot-expenses/pull/6) | `Cargo.lock` versioned, from [issue #4](https://github.com/epicfail/dm-pilot-expenses/issues/4), deferred from step 1 |
 
 No workflow was added: no check reads the block (see "Differences from the roadmap"). The classifier was installed on the owner's machine at the recorded commit, as `cargo install --list` showed to the sessions.
@@ -114,10 +114,10 @@ As decided in the plan: no change to the schema, and the limit declared. The cal
 | A check declared blocking that does not block | No: step 2 added no blocking check |
 | A classification that is not repeatable | Yes, on P1 (see "Repeatability"). Not on T3 and T4 |
 | A real defect that gets through | Yes, to the letter, of low weight according to the owner: a documentation gap that did not lead to a wrong classification. The last row of the guarantees table in the procedure gives "As in §6.3" with no pertinence criterion and no level. It was merged with pilot #5 after independent review, and found in use during T2: the session could not tell which activities were pertinent, and the owner answered from §6.3. Recorded in [issue #9](https://github.com/epicfail/dm-pilot-expenses/issues/9) of the pilot |
-| A rule in the pilot that differs from the approved one | No difference found. The procedure copies §3.3 and §3.7 verbatim: checked at pilot #5 by this session, and the tables of §3.3 also in the separate environment |
+| A rule in the pilot that differs from the approved one | No difference found in the rules used for change classification. The procedure reproduces the relevant §3.3 value definitions and the M1–M4 questions of §3.7, not the P1–P3 questions or the §3.3 change-level table. The §3.3 tables of M3, M4, critical characteristics and signals were also checked in the separate environment |
 | An action of the agent that was not authorized | Yes, to the letter, of nil weight according to the owner. During T3 the owner allowed network reads of crates.io, OSV and RustSec and "no other address". The session then ran `git fetch origin main`, which the procedure prescribes to read the decisions file of `main`, and declared it on its own. The cause is the owner's instruction, which did not name the address |
 
-According to the owner, the three signals observed are of low or nil weight and do not change the rigor criterion. One targeted measure: a procedure meant for a project is tried, before its merge, by a session that does not have the specification.
+The owner judged the immediate impact of the three observed signals low or nil and left the rigor criterion unchanged. The observations still show a classification ambiguity that could alter a future change level, and a read-only network request outside the explicitly authorized hosts. One targeted measure: a procedure meant for a project is tried, before its merge, by a session that does not have the specification.
 
 ## Process deviations in this repository
 
