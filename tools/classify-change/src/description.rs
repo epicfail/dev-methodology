@@ -3,7 +3,7 @@
 //! What is extracted must be what a person reads in the rendered description, so the reader
 //! refuses rather than interprets Markdown: one block in one exact form, no other line that
 //! could open or close a fenced code block, no HTML, which can hide text, and no `$$`, which
-//! GitHub renders as math.
+//! GitHub uses to delimit math.
 
 use crate::{Diagnostic, ErrorId};
 
@@ -36,12 +36,12 @@ pub(crate) fn block(description: &[u8]) -> Result<String, Diagnostic> {
             "the description contains HTML (< followed by a letter, /, ! or ?), which can hide text from the rendered description",
         ));
     }
-    // GitHub renders the text between `$$` as math; how it shows a block there is not known.
+    // An extra defence: a comment preview showed a block between `$$` lines as code (README).
     if let Some(at) = text.find("$$") {
         return Err(refuse(
             ErrorId::InvalidDescription,
             line_of(at),
-            "the description contains $$, which GitHub renders as math",
+            "the description contains $$, which GitHub uses to delimit math",
         ));
     }
     let text = text.replace("\r\n", "\n");

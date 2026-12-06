@@ -139,8 +139,11 @@ description. The description is refused rather than interpreted:
 So a second block, a block never closed, a fence with tildes, with more than three backticks,
 indented, with text after the info string, inside a quote or a list item, and any other fenced
 code block in the description, are all refused. So is a placeholder such as `<commit>`, even in
-a code span: write it otherwise, for example `COMMIT`. So is `$$` anywhere, with its line, because
-GitHub renders the text between `$$` as math. Text around the block is not read.
+a code span: write it otherwise, for example `COMMIT`. So is `$$` anywhere, with its line, which
+GitHub uses to delimit math. This is an extra defence: on 2026-12-07, in the preview of a GitHub
+comment, a fenced code block between two `$$` lines, between two `$` lines, and between
+`` $` `` and `` `$ `` showed as code, with the dollar signs as text. That was a comment preview,
+not a published pull request description. Text around the block is not read.
 
 **Comparison.**
 

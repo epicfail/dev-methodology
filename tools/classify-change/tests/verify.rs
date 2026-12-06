@@ -186,7 +186,7 @@ fn less_than_sign_that_opens_no_html_is_accepted() {
     ));
 }
 
-/// GitHub renders the text between `$$` as math, so `$$` is refused anywhere, with its line.
+/// `$$`, which GitHub uses to delimit math, is refused anywhere, with its line.
 #[test]
 fn math_delimiters_are_refused() {
     let block = published();
