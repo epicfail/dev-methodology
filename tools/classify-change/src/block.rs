@@ -21,6 +21,20 @@ pub(crate) struct Input {
     /// Present exactly when M4 is `significant`.
     pub(crate) critical: Option<Critical>,
     pub(crate) external_data_flow: Answer,
+    /// With its line. Present when the block has a valid one; required when reading with
+    /// `published`.
+    pub(crate) commit: Option<(String, usize)>,
+    /// With its line. Read only with `published`, where it is required.
+    pub(crate) result: Option<(Published, usize)>,
+}
+
+/// The published `result`, as text, for the comparison with the calculation by value.
+#[derive(PartialEq, Eq)]
+pub(crate) struct Published {
+    pub(crate) change_level: String,
+    pub(crate) effective_level: String,
+    pub(crate) decisive: Vec<String>,
+    pub(crate) licence_decision_required: String,
 }
 
 /// Critical characteristics of M4 (§3.3). Licence is kept apart because it does not raise
@@ -34,8 +48,8 @@ pub(crate) struct Critical {
     pub(crate) licence: Answer,
 }
 
-/// `result` is accepted and not read: it is the output of the calculation, kept in the
-/// published block. Comparing it with a new calculation is up to whoever runs the classifier.
+/// `result` is the output of the calculation, kept in the published block. `compute` accepts
+/// it and does not read it; `verify` reads it and compares it with a new calculation.
 const ROOT_KEYS: &[&str] = &[
     "commit",
     "rules_version",
@@ -43,6 +57,12 @@ const ROOT_KEYS: &[&str] = &[
     "signals",
     "conditions",
     "result",
+];
+const RESULT_KEYS: &[&str] = &[
+    "change_level",
+    "effective_level",
+    "decisive",
+    "licence_decision_required",
 ];
 const ENTRY_KEYS: &[&str] = &["value", "provenance", "reason"];
 const M4_KEYS: &[&str] = &["value", "provenance", "reason", "critical"];
@@ -95,8 +115,13 @@ const PROVENANCES: &[(&str, Provenance)] = &[
     ("declared", Provenance::Declared),
 ];
 
-/// Reads the block. Returns `None`, with diagnostics added, when it is not valid.
-pub(crate) fn read(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Input> {
+/// Reads the block. Returns `None`, with diagnostics added, when it is not valid. With
+/// `published`, `commit` and `result` are required and `result` is read.
+pub(crate) fn read(
+    input: &[u8],
+    published: bool,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<Input> {
     let root = match decisions_file::parse(input) {
         Ok(root) => root,
         Err(violations) => {
@@ -112,7 +137,10 @@ pub(crate) fn read(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<In
         }
     };
     let before = diagnostics.len();
-    let mut reader = Reader { diagnostics };
+    let mut reader = Reader {
+        diagnostics,
+        published,
+    };
     let input = reader.root(&root);
     if reader.diagnostics.len() > before {
         return None;
@@ -146,6 +174,7 @@ impl<'a> Fields<'a> {
 
 struct Reader<'d> {
     diagnostics: &'d mut Vec<Diagnostic>,
+    published: bool,
 }
 
 impl Reader<'_> {
@@ -157,9 +186,17 @@ impl Reader<'_> {
     fn root(&mut self, root: &Node) -> Option<Input> {
         let root = self.fields(root, "", ROOT_KEYS)?;
 
-        if let Some(node) = root.get("commit") {
-            self.commit(node, &root.child("commit"));
-        }
+        let commit = if self.published {
+            self.required(&root, "commit")
+        } else {
+            root.get("commit")
+        };
+        let commit = commit.and_then(|node| {
+            Some((
+                self.commit(node, &root.child("commit"))?.to_owned(),
+                node.line,
+            ))
+        });
         let rules_version = self.required(&root, "rules_version");
         let rules_version =
             rules_version.and_then(|node| Some((self.text(node, "rules_version")?, node.line)));
@@ -213,6 +250,13 @@ impl Reader<'_> {
             );
         }
 
+        let result = if self.published {
+            self.required(&root, "result")
+                .and_then(|node| Some((self.result(node)?, node.line)))
+        } else {
+            None
+        };
+
         let (rules_version, rules_version_line) = rules_version?;
         let critical = match m4 {
             Some((M4::Significant, _)) => Some(critical?),
@@ -227,6 +271,41 @@ impl Reader<'_> {
             m4: m4?.0,
             critical,
             external_data_flow: external_data_flow?.0,
+            commit,
+            result,
+        })
+    }
+
+    /// The published `result`: its four fields, each read as text; `decisive` is a list.
+    fn result(&mut self, node: &Node) -> Option<Published> {
+        let fields = self.fields(node, "result", RESULT_KEYS)?;
+        // All four are read before any is required, so that every problem is reported.
+        let [change_level, effective_level, licence_decision_required] = [
+            "change_level",
+            "effective_level",
+            "licence_decision_required",
+        ]
+        .map(|key| {
+            let node = self.required(&fields, key)?;
+            self.text(node, &fields.child(key)).map(str::to_owned)
+        });
+        let path = fields.child("decisive");
+        let decisive = self.required(&fields, "decisive").and_then(|node| {
+            let Value::Seq(items) = &node.value else {
+                self.report(ErrorId::InvalidValue, &path, node.line, "expected a list");
+                return None;
+            };
+            let items: Vec<Option<String>> = items
+                .iter()
+                .map(|item| self.text(item, &path).map(str::to_owned))
+                .collect();
+            items.into_iter().collect()
+        });
+        Some(Published {
+            change_level: change_level?,
+            effective_level: effective_level?,
+            decisive: decisive?,
+            licence_decision_required: licence_decision_required?,
         })
     }
 
@@ -375,9 +454,10 @@ impl Reader<'_> {
         })
     }
 
-    /// `commit` is optional, because a change is first classified before it has a commit.
-    /// When present it is a full commit identifier: 40 lowercase hexadecimal digits.
-    fn commit(&mut self, node: &Node, path: &str) {
+    /// `commit` is optional for `compute`, because a change is first classified before it has
+    /// a commit. When present it is a full commit identifier: 40 lowercase hexadecimal digits.
+    /// Returns it when valid.
+    fn commit<'a>(&mut self, node: &'a Node, path: &str) -> Option<&'a str> {
         if unfilled(node) {
             self.report(
                 ErrorId::MissingField,
@@ -385,13 +465,10 @@ impl Reader<'_> {
                 node.line,
                 "commit is present but not filled in",
             );
-            return;
+            return None;
         }
-        let Some(text) = self.text(node, path) else {
-            return;
-        };
-        let full = text.len() == 40 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-        if !full {
+        let text = self.text(node, path)?;
+        if !crate::is_full_commit(text) {
             self.report(
                 ErrorId::InvalidValue,
                 path,
@@ -401,7 +478,9 @@ impl Reader<'_> {
                     shown(text)
                 ),
             );
+            return None;
         }
+        Some(text)
     }
 }
 

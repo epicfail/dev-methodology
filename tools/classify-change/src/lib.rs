@@ -9,8 +9,13 @@
 //! described in `README.md` next to this crate.
 //!
 //! The calculation does not prove that the declared values are true (§3.6).
+//!
+//! [`verify`], added for step 3, reads the block from a pull request description and checks
+//! that its commit is the head of the pull request and that its published result is the one
+//! computed. It is a building block of the check of step 3, not the check itself.
 
 mod block;
+mod description;
 pub mod rules;
 
 use std::fmt;
@@ -177,6 +182,15 @@ pub enum ErrorId {
     ControlArtifactRequiresSecurity,
     /// The block's rules version differs from the one in the decisions file.
     RulesVersionMismatch,
+    /// The pull request description has no fenced code block.
+    MissingBlock,
+    /// The description does not hold exactly one classification block in the only accepted
+    /// form, or holds text that can be hidden from its rendered form.
+    InvalidDescription,
+    /// The block's commit is not the head of the pull request.
+    CommitMismatch,
+    /// The published result differs from the calculation.
+    ResultMismatch,
 }
 
 impl ErrorId {
@@ -191,6 +205,10 @@ impl ErrorId {
             ErrorId::CriticalNotAllowed => "critical_not_allowed",
             ErrorId::ControlArtifactRequiresSecurity => "control_artifact_requires_security",
             ErrorId::RulesVersionMismatch => "rules_version_mismatch",
+            ErrorId::MissingBlock => "missing_block",
+            ErrorId::InvalidDescription => "invalid_description",
+            ErrorId::CommitMismatch => "commit_mismatch",
+            ErrorId::ResultMismatch => "result_mismatch",
         }
     }
 }
@@ -200,9 +218,11 @@ impl ErrorId {
 pub struct Diagnostic {
     pub id: ErrorId,
     /// Field path in the block, such as `factors.m4.critical.status`; empty for the whole
-    /// block. Diagnostics about the decisions file use `(decisions file)`.
+    /// block. Diagnostics about the decisions file use `(decisions file)`, those about the
+    /// pull request description `(description)`.
     pub path: String,
-    /// 1-based line in the block, when known.
+    /// 1-based line, when known: in the description for diagnostics about the description,
+    /// otherwise in the block, whose first line is the one after the opening fence.
     pub line: Option<usize>,
     /// English technical diagnostic; not part of the stable interface. Text copied from the
     /// input is escaped.
@@ -241,6 +261,11 @@ impl fmt::Display for Diagnostic {
     }
 }
 
+/// A full commit identifier: 40 lowercase hexadecimal digits.
+pub fn is_full_commit(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Text copied from the input, escaped so that it cannot split or disguise an output line.
 pub(crate) fn shown(text: &str) -> String {
     text.escape_debug().to_string()
@@ -252,9 +277,81 @@ pub(crate) fn shown(text: &str) -> String {
 /// valid, when the block is invalid or incomplete, or when the two give different rules
 /// versions. The same input always gives the same output.
 pub fn compute(block: &[u8], decisions: &[u8]) -> Result<Outcome, Vec<Diagnostic>> {
+    calculate(block, decisions, false).map(|(_, outcome)| outcome)
+}
+
+/// Checks the classification block of a pull request description against the head of the
+/// pull request and a new calculation.
+///
+/// The block is extracted by the rules of `README.md`; `commit` and `result` are required.
+/// The calculation is the one of [`compute`]. The block's commit must equal `head`, and its
+/// published result must have the computed values. Every difference found is reported.
+pub fn verify(
+    description: &[u8],
+    head: &str,
+    decisions: &[u8],
+) -> Result<Outcome, Vec<Diagnostic>> {
+    let block = description::block(description).map_err(|diagnostic| vec![diagnostic])?;
+    let (input, outcome) = calculate(block.as_bytes(), decisions, true)?;
+    let mut diagnostics = Vec::new();
+    // A block read with `published` has both fields; an absent one still counts as different.
+    let commit = input.commit.as_ref();
+    if commit.map(|(text, _)| text.as_str()) != Some(head) {
+        diagnostics.push(Diagnostic::new(
+            ErrorId::CommitMismatch,
+            "commit",
+            commit.map(|&(_, line)| line),
+            format!("the head of the pull request is {}", shown(head)),
+        ));
+    }
+    let computed = block::Published {
+        change_level: outcome.change_level.as_str().to_owned(),
+        effective_level: outcome.effective_level.as_str().to_owned(),
+        decisive: outcome
+            .decisive
+            .iter()
+            .map(|d| d.as_str().to_owned())
+            .collect(),
+        licence_decision_required: if outcome.licence_decision_required {
+            "yes"
+        } else {
+            "no"
+        }
+        .to_owned(),
+    };
+    let result = input.result.as_ref();
+    if result.map(|(published, _)| published) != Some(&computed) {
+        // Only the computed values are shown: the published ones are untrusted text.
+        diagnostics.push(Diagnostic::new(
+            ErrorId::ResultMismatch,
+            "result",
+            result.map(|&(_, line)| line),
+            format!(
+                "the published result differs from the calculation, which gives change_level {}, effective_level {}, decisive [{}], licence_decision_required {}",
+                computed.change_level,
+                computed.effective_level,
+                computed.decisive.join(", "),
+                computed.licence_decision_required
+            ),
+        ));
+    }
+    if diagnostics.is_empty() {
+        Ok(outcome)
+    } else {
+        Err(diagnostics)
+    }
+}
+
+/// The calculation of [`compute`], keeping the block that was read. With `published`, the
+/// block's `commit` and `result` are required and `result` is read.
+fn calculate(
+    block: &[u8],
+    decisions: &[u8],
+    published: bool,
+) -> Result<(block::Input, Outcome), Vec<Diagnostic>> {
     let mut diagnostics = Vec::new();
     let project = read_decisions(decisions, &mut diagnostics);
-    let input = block::read(block, &mut diagnostics);
+    let input = block::read(block, published, &mut diagnostics);
     let (Some(project), Some(input)) = (project, input) else {
         return Err(diagnostics);
     };
@@ -270,7 +367,8 @@ pub fn compute(block: &[u8], decisions: &[u8]) -> Result<Outcome, Vec<Diagnostic
             ),
         )]);
     }
-    Ok(classify(&input, project.profile))
+    let outcome = classify(&input, project.profile);
+    Ok((input, outcome))
 }
 
 struct Project {
