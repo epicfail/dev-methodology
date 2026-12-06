@@ -186,6 +186,31 @@ fn less_than_sign_that_opens_no_html_is_accepted() {
     ));
 }
 
+/// GitHub renders the text between `$$` as math, so `$$` is refused anywhere, with its line.
+#[test]
+fn math_delimiters_are_refused() {
+    let block = published();
+    let n = block.lines().count();
+    let cases = [
+        (format!("$$\n```classification\n{block}```\n$$\n"), 1),
+        (
+            description(&block).replace("cargo test", "`echo $$`"),
+            n + 6,
+        ),
+    ];
+    for (description, line) in cases {
+        let diagnostics = refused(&description);
+        assert_eq!(
+            ids(&diagnostics),
+            [ErrorId::InvalidDescription],
+            "{description}"
+        );
+        assert_eq!(diagnostics[0].line, Some(line), "{description}");
+    }
+    // A single dollar sign is accepted.
+    accepted(&description(&block).replace("cargo test", "$HOME and $12"));
+}
+
 #[test]
 fn carriage_return_that_does_not_end_a_line_is_refused() {
     let description = description(&published()).replace("Adds an", "Adds\ran");
