@@ -2,7 +2,7 @@
 //!
 //! What is extracted must be what a person reads in the rendered description, so the reader
 //! refuses rather than interprets Markdown: one block in one exact form, no other line that
-//! could open or close a fenced code block, and no markup that can hide text.
+//! could open or close a fenced code block, and no HTML, which can hide text.
 
 use crate::{Diagnostic, ErrorId};
 
@@ -21,13 +21,17 @@ pub(crate) fn block(description: &[u8]) -> Result<String, Diagnostic> {
             "the description is not valid UTF-8",
         ));
     };
-    // `<!` opens comments, declarations and CDATA, `<?` processing instructions: Markdown
-    // renders none of them.
-    if text.contains("<!") || text.contains("<?") {
+    // Every raw HTML tag of CommonMark starts with `<` and one of these: a letter (open tag),
+    // `/` (closing tag), `!` (comment, declaration, CDATA) or `?` (processing instruction).
+    // Some hide text, such as comments, or collapse it, such as `<details>`.
+    let html = |pair: &[u8]| {
+        pair[0] == b'<' && (pair[1].is_ascii_alphabetic() || b"/!?".contains(&pair[1]))
+    };
+    if let Some(at) = text.as_bytes().windows(2).position(html) {
         return Err(refuse(
             ErrorId::InvalidDescription,
-            None,
-            "the description contains <! or <?, which can hide text from the rendered description",
+            Some(text[..at].matches('\n').count() + 1),
+            "the description contains HTML (< followed by a letter, /, ! or ?), which can hide text from the rendered description",
         ));
     }
     let text = text.replace("\r\n", "\n");

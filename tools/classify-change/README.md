@@ -132,13 +132,14 @@ description. The description is refused rather than interpreted:
 | Rule | Refused with |
 | --- | --- |
 | The description is UTF-8 text. A carriage return is accepted only before a line feed | `invalid_description` |
-| It contains neither `<!` nor `<?`: they open HTML comments, declarations, CDATA sections and processing instructions, which can hide text from the rendered description | `invalid_description` |
+| It contains no HTML: no `<` followed by an ASCII letter, `/`, `!` or `?`, anywhere, code spans included. These start every HTML tag of CommonMark: open and closing tags, comments, declarations, CDATA sections and processing instructions. HTML can hide text, as a comment does, or collapse it, as `<details>` does | `invalid_description`, at the line of the first one |
 | At least one line contains ```` ``` ```` or `~~~` | `missing_block` when none does |
 | Exactly two lines contain ```` ``` ```` or `~~~`, anywhere in the line: the first is exactly ```` ```classification ```` and the second exactly ```` ``` ````. The block is the text between them | `invalid_description`, at the first line out of place |
 
 So a second block, a block never closed, a fence with tildes, with more than three backticks,
 indented, with text after the info string, inside a quote or a list item, and any other fenced
-code block in the description, are all refused. Text around the block is not read.
+code block in the description, are all refused. So is a placeholder such as `<commit>`, even in
+a code span: write it otherwise, for example `COMMIT`. Text around the block is not read.
 
 **Comparison.**
 
@@ -155,10 +156,8 @@ after the opening fence.
 
 **Limits.**
 
-- Other HTML is not interpreted. Whether an element can hide a block in the description as
-  GitHub renders it was not tested.
 - Text that imitates a block without a fence, such as an indented code block, is not detected.
-  A person may read it as the block; `verify` ignores it.
+  A person sees it next to the block and may read it as the block; `verify` ignores it.
 - `verify` checks one description at one moment. Re-running it when the description or the
   head changes, and making its result binding for the merge, belong to the workflow and the
   ruleset that call it (step 3 of the field test), not to the classifier.

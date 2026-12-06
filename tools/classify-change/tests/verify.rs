@@ -134,20 +134,56 @@ fn other_fences_are_refused_not_interpreted() {
     }
 }
 
+/// Any HTML is refused, with the line of the first tag.
 #[test]
-fn text_that_can_be_hidden_is_refused() {
+fn html_is_refused() {
     let block = published();
-    for hidden in [
-        format!("<!--\n```classification\n{block}```\n-->\n"),
-        format!("```classification\n{block}```\n<!-- a note -->\n"),
-        format!("<!DOCTYPE x>\n```classification\n{block}```\n"),
-        format!("<![CDATA[x]]>\n```classification\n{block}```\n"),
-        format!("<?x?>\n```classification\n{block}```\n"),
-    ] {
-        let diagnostics = refused(&hidden);
-        assert_eq!(ids(&diagnostics), [ErrorId::InvalidDescription], "{hidden}");
-        assert_eq!(diagnostics[0].line, None);
+    let n = block.lines().count();
+    let cases = [
+        (format!("<!--\n```classification\n{block}```\n-->\n"), 1),
+        (
+            format!("```classification\n{block}```\n<!-- a note -->\n"),
+            n + 3,
+        ),
+        (format!("<!DOCTYPE x>\n```classification\n{block}```\n"), 1),
+        (format!("<![CDATA[x]]>\n```classification\n{block}```\n"), 1),
+        (format!("<?x?>\n```classification\n{block}```\n"), 1),
+        // A collapsed section holds the block; an unfenced imitation is what a person reads.
+        (
+            format!(
+                "<details>\n<summary>Build log</summary>\n\n```classification\n{block}```\n\n</details>\n\n    m1: security\n"
+            ),
+            1,
+        ),
+        (format!("<pre>\n```classification\n{block}```\n</pre>\n"), 1),
+        (format!("```classification\n{block}```\n\n</DIV>\n"), n + 4),
+        (
+            description(&block).replace("an export", "an <span>export</span>"),
+            1,
+        ),
+        // Inside a code span too: the description is not interpreted.
+        (
+            description(&block).replace("cargo test", "`<month>`"),
+            n + 6,
+        ),
+    ];
+    for (description, line) in cases {
+        let diagnostics = refused(&description);
+        assert_eq!(
+            ids(&diagnostics),
+            [ErrorId::InvalidDescription],
+            "{description}"
+        );
+        assert_eq!(diagnostics[0].line, Some(line), "{description}");
     }
+}
+
+#[test]
+fn less_than_sign_that_opens_no_html_is_accepted() {
+    accepted(&description(&published()).replace(
+        "Tests: cargo test.",
+        "a < b, a <= b, <3, <<, <- and &lt;details&gt;",
+    ));
 }
 
 #[test]
