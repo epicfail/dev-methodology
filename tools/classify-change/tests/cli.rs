@@ -136,3 +136,127 @@ fn unreadable_file_exits_2() {
             .starts_with("error: cannot read ")
     );
 }
+
+// --- verify -------------------------------------------------------------------------------
+
+const HEAD: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+fn verify(head: &str) -> Output {
+    run(&[
+        "verify",
+        "--description",
+        &fixture("description-dependency.md"),
+        "--head",
+        head,
+        "--decisions",
+        &fixture("decisions-light.yaml"),
+    ])
+}
+
+#[test]
+fn verified_result_goes_to_standard_output_with_status_0() {
+    let output = verify(HEAD);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), DEPENDENCY_RESULT);
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn verify_refusal_exits_1() {
+    let output = verify("0123456789abcdef0123456789abcdef01234567");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.starts_with("commit_mismatch at commit (line 1): "),
+        "{stderr}"
+    );
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+#[test]
+fn verify_wrong_usage_exits_2() {
+    let description = fixture("description-dependency.md");
+    let decisions = fixture("decisions-light.yaml");
+    let cases: [&[&str]; 6] = [
+        &[
+            "verify",
+            "--description",
+            &description,
+            "--decisions",
+            &decisions,
+        ],
+        &["verify", "--description", &description, "--head", HEAD],
+        &[
+            "verify",
+            "--block",
+            &description,
+            "--head",
+            HEAD,
+            "--decisions",
+            &decisions,
+        ],
+        &[
+            "verify",
+            "--description",
+            &description,
+            "--head",
+            HEAD,
+            "--head",
+            HEAD,
+            "--decisions",
+            &decisions,
+        ],
+        // The head must be a full commit, so that a wrong argument is not read as a
+        // classification refused.
+        &[
+            "verify",
+            "--description",
+            &description,
+            "--head",
+            "89abcdef",
+            "--decisions",
+            &decisions,
+        ],
+        &[
+            "verify",
+            "--description",
+            &description,
+            "--head",
+            &HEAD.to_uppercase(),
+            "--decisions",
+            &decisions,
+        ],
+    ];
+    for args in cases {
+        let output = run(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .starts_with("usage: "),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn verify_unreadable_description_exits_2() {
+    let output = run(&[
+        "verify",
+        "--description",
+        &fixture("absent.md"),
+        "--head",
+        HEAD,
+        "--decisions",
+        &fixture("decisions-light.yaml"),
+    ]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .starts_with("error: cannot read ")
+    );
+}

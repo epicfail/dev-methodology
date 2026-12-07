@@ -2,27 +2,31 @@
 //! the effective level of a classification block, with the adopted profile and the rules
 //! version of a decisions file.
 //!
-//! Exit status: 0 computed, the `result` section on standard output; 1 refused, one line per
-//! diagnostic on standard error; 2 usage or read error, on standard error. The classifier
-//! reads no environment variables, uses no network or clock and writes no files.
+//! `classify-change verify --description <file> --head <commit> --decisions <file>`: extracts
+//! the block from a pull request description and checks it against the head of the pull
+//! request and a new calculation.
+//!
+//! Exit status, for both: 0 computed or verified, the `result` section on standard output; 1
+//! refused, one line per diagnostic on standard error; 2 usage or read error, on standard
+//! error. The classifier reads no environment variables, uses no network or clock and writes
+//! no files.
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: classify-change compute --block <file> --decisions <file>";
+use classify_change::{Diagnostic, Outcome};
+
+const USAGE: &str = "usage: classify-change compute --block <file> --decisions <file>
+       classify-change verify --description <file> --head <commit> --decisions <file>";
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let Some((block, decisions)) = paths(&args) else {
-        eprintln!("{USAGE}");
+    let Some(outcome) = run(&args) else {
         return ExitCode::from(2);
     };
-    let (Some(block), Some(decisions)) = (read(block), read(decisions)) else {
-        return ExitCode::from(2);
-    };
-    match classify_change::compute(&block, &decisions) {
+    match outcome {
         Ok(outcome) => {
             // The exit status already reports the outcome if standard output is closed.
             let _ = std::io::stdout()
@@ -40,30 +44,55 @@ fn main() -> ExitCode {
     }
 }
 
-/// `compute` followed by `--block <file>` and `--decisions <file>`, in either order, once each.
-fn paths(args: &[OsString]) -> Option<(&Path, &Path)> {
-    let (command, mut options) = (args.first()?, args[1..].iter());
-    if command != "compute" {
-        return None;
+/// The outcome of the command, or `None` once a usage or read error has been reported.
+fn run(args: &[OsString]) -> Option<Result<Outcome, Vec<Diagnostic>>> {
+    let (command, options) = args.split_first().or_else(usage)?;
+    if command == "compute" {
+        let [block, decisions] = values(options, ["--block", "--decisions"]).or_else(usage)?;
+        let (block, decisions) = (read(block), read(decisions));
+        Some(classify_change::compute(&block?, &decisions?))
+    } else if command == "verify" {
+        let [description, head, decisions] =
+            values(options, ["--description", "--head", "--decisions"]).or_else(usage)?;
+        let head = head
+            .to_str()
+            .filter(|head| classify_change::is_full_commit(head))
+            .or_else(usage)?;
+        let (description, decisions) = (read(description), read(decisions));
+        Some(classify_change::verify(&description?, head, &decisions?))
+    } else {
+        usage()
     }
-    let (mut block, mut decisions) = (None, None);
+}
+
+fn usage<T>() -> Option<T> {
+    eprintln!("{USAGE}");
+    None
+}
+
+/// The value of each option in `names`, given once each, in any order, and nothing else.
+fn values<'a, const N: usize>(
+    options: &'a [OsString],
+    names: [&str; N],
+) -> Option<[&'a OsString; N]> {
+    let mut values = [None; N];
+    let mut options = options.iter();
     while let Some(option) = options.next() {
-        let slot = if option == "--block" {
-            &mut block
-        } else if option == "--decisions" {
-            &mut decisions
-        } else {
-            return None;
-        };
+        let slot = &mut values[names.iter().position(|name| option == name)?];
         if slot.is_some() {
             return None;
         }
-        *slot = Some(Path::new(options.next()?));
+        *slot = Some(options.next()?);
     }
-    Some((block?, decisions?))
+    values
+        .into_iter()
+        .collect::<Option<Vec<_>>>()?
+        .try_into()
+        .ok()
 }
 
-fn read(path: &Path) -> Option<Vec<u8>> {
+fn read(path: &OsString) -> Option<Vec<u8>> {
+    let path = Path::new(path);
     std::fs::read(path)
         .map_err(|error| eprintln!("error: cannot read {}: {error}", path.display()))
         .ok()
