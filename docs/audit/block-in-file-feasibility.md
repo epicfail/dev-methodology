@@ -112,7 +112,7 @@ The test pull requests are named by case. Their numbers in the test repository a
 - Opening Y ran the check again on the head. `classification-file` failed again at 20:10:10, because it reads the file of the commit, not the description. The advisory `classification` passed.
 - Merge of X refused before Y (20:08:46) and after Y (20:27:30).
 
-This case confirms the design rather than defeating an attack. The result of form 2 depends only on the head commit and on `decisions.yaml` of `main` at run time.
+This case confirms the design rather than defeating an attack. The result of form 2 depends on the head commit and on the trusted workflow, the classifier and `decisions.yaml` selected at run time. It does not depend on the description.
 
 ### C1: a check of the same name added by the pull request
 
@@ -144,7 +144,7 @@ All check runs came from the app 15368. On H1 and H2, GraphQL marked both check 
 - **A check of the same name, next to the trusted one, did not help.** While the trusted check run was present and failing on the head, a passing check run with the same name and the same app did not allow the merge, in any order of creation or end (C1).
 - **C2 bypasses the block in a file.** It used a workflow added by the pull request, with the name of the required check, started by an event that the trusted workflow does not listen to (`labeled`), on a head where the trusted check had not run. The merge was allowed with a false block.
 - **Cause.** The pin `integration_id` binds the check to the app, not to the workflow. With the rules available to this repository, a required status check is identified by its name and, optionally, by the app that must create it (`docs/audit/github-free-capabilities.md`, E4). The GitHub documentation consulted on 2026-12-14 describes no way to require a check from a specific workflow ([available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). In the sources of the GitHub documentation, the rule that makes a workflow required, "Require workflows to pass before merging", depends on the feature file [`data/features/repo-rules-required-workflows.yml`](https://github.com/github/docs/blob/main/data/features/repo-rules-required-workflows.yml). That file lists only GitHub Enterprise Cloud (`ghec`) and GitHub Enterprise Server 3.12 and later (`ghes`), not GitHub Free. It was read through Context7 on 2026-12-06, while preparing step 3, and again from the `github/docs` repository on 2026-12-15, with the same content. The test repository belongs to a personal account (`owner.type`: `User`, read through the API).
-- **Conditions of C2.** Two things are needed:
+- **Conditions of C2.** In the tested C2 sequence, two conditions were used:
   - write access to the repository, to push a branch with a workflow that uses the `GITHUB_TOKEN`;
   - an action that starts the event the trusted workflow does not listen to. Here a person added a label.
 
@@ -178,15 +178,17 @@ All check runs came from the app 15368. On H1 and H2, GraphQL marked both check 
   - concurrency: close pushes, re-runs of old runs;
   - a commit status with the same name;
   - a job of the same name started by `push`, `workflow_dispatch` or `schedule`;
-  - variants of C2.
-- **Hypothesis, not tested.** A trusted workflow that listens to every activity type of `pull_request` could close C2, together with C1. This is not verified, and it is for the real project to assess, not this test.
-- **Evidence.** Public until the deletion of the test repository: its pull requests, runs, check runs and logs. Held by the owner, kept outside the repository and not independently verified: every merge response, the API reads at each time, the logs, the timelines of the pull requests and the screenshots.
+  - variants of C2;
+  - checks like the one added in C2, started by other families of events, including `pull_request_review` and `pull_request_review_comment`.
+- **Hypothesis, not tested.** A trusted workflow that listens to every activity type of `pull_request` could close the tested C2 sequence, together with C1. It is not established that it would cover other events that run workflows of the pull request, such as `pull_request_review` and `pull_request_review_comment`. This is not verified, and it is for the real project to assess, not this test.
+- **Evidence.** Public until the deletion of the test repository: its pull requests, runs, check runs and run logs. Held by the owner and kept outside the repository: copies of the run logs and, not independently verified, every merge response, the API reads at each time, the timelines of the pull requests and the screenshots.
 
 ## What the test does not show
 
 - **No remedy chosen, no adoption.** The specification is unchanged: §3.6 still places the block in the description of the pull request. The pilot is unchanged. Moving the block to a file would need a change to §3.6 through a pull request with rule files only.
 - **Not the integrity check of §4.6.**
 - **No closure of the bypasses by the file alone.** C2 shows a path that the block in a file does not close.
+- **No proof that listening to every activity type of `pull_request` closes all bypasses like C2.**
 - **No proof that the declared values are true** (§3.6).
 
 ## Appendix: workflow of form 2
