@@ -1,4 +1,4 @@
-# Software development methodology with AI agents — v5.2
+# Software development methodology with AI agents — v5.3
 
 Status: frozen at the end of phase 0 (2026-11-25). This file is the source of truth for the methodology; it changes only through pull requests, and only for concrete problems found during implementation, technical checks or pilot projects.
 
@@ -6,7 +6,7 @@ Status: frozen at the end of phase 0 (2026-11-25). This file is the source of tr
 
 This document describes a software development methodology for projects in which AI agents write all or part of the code, supervised by one or more people. It covers requirements, technical decisions, work management, implementation, verification, security and code maintenance.
 
-The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.2: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in section 13.
+The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.3: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in sections 13 and 14.
 
 **Scope.** The methodology applies to:
 
@@ -270,7 +270,7 @@ Gates apply the effective level, taking recorded derogations into account. The m
 - The decisions file records P1–P3 with provenance and reasons, the recommended and adopted profiles, the justification for any gap and the rules version.
 - The PR description contains a structured block with M1–M4 and their provenance, the signals, the change level, the effective level, the decisive factors and the rules version. It also records two applicability conditions used by 6.3: whether the change alters behavior, and whether it changes a control artifact (4.6), which is always M1 = security. The agent proposes them with their provenance and the owner confirms; a missing condition is refused, an unknown one counts as yes.
 - A change is classified before implementation and the classification is reconfirmed before merge, because it can change during the work (for example, when a dependency is added).
-- The gate validates the classification block and recomputes the change level and the effective level with the classifier, the rules and the decisions file of the main branch. A missing, invalid or inconsistent block, or one that does not refer to the PR's latest commit, cannot produce a successful gate result. The calculation does not prove that the declared inputs are true: confirming them remains the owner's responsibility.
+- The gate validates the classification block and recomputes the change level and the effective level with the classifier, the rules and the decisions file of the main branch. A missing, invalid or inconsistent block, or one that does not refer to the PR's latest commit, cannot produce a successful result of the validation run from its trusted source (4.6). Where the platform can accept for the merge an unrelated successful result (4.6), or the result of validating a block other than the one the PR carries when merged, the validation is advisory (6.4), not binding: the reconfirmation of the classification before merge is then a process requirement for the owner, not a guarantee of the check. The calculation does not prove that the declared inputs are true: confirming them remains the owner's responsibility.
 
 ### 3.7 Questions the agent asks
 
@@ -977,3 +977,11 @@ v5.2 corrects problems found in phase 2 and in the field test on the first pilot
 | 4 | 4.4 | Example aligned with schema v1: a reason for every factor, review conditions, adopted practices; platform data, approval and controls removed; the representation of controls stated as not yet defined | Schema v1 |
 | 5 | 4.4 | The decisions file also contains the adopted catalogue practices | Schema v1 |
 | 6 | 5.2, 10 | Q16 closed: the first pilot project | Pilot |
+
+## 14. Changes after step 3 of the field test (v5.3)
+
+v5.3 records a limit found in step 3 of the field test on the first pilot project and in the feasibility test that followed it, as approved on 17 December 2026. Origin: **Step 3** = step 3 of the field test on the first pilot project; **Feasibility** = the feasibility test of the classification block in a file.
+
+| # | Section | Change | Origin |
+| --- | --- | --- | --- |
+| 1 | 3.6 | A missing, invalid, inconsistent or outdated block cannot produce a successful result of the validation run from its trusted source. Where the platform can accept for the merge an unrelated successful result, or the result of validating a block other than the one the PR carries when merged, the validation is advisory, not binding, and the reconfirmation of the classification before merge is a process requirement for the owner | Step 3, Feasibility |
