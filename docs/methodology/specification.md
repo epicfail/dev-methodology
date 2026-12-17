@@ -1,4 +1,4 @@
-# Software development methodology with AI agents — v5.2
+# Software development methodology with AI agents — v5.3
 
 Status: frozen at the end of phase 0 (2026-11-25). This file is the source of truth for the methodology; it changes only through pull requests, and only for concrete problems found during implementation, technical checks or pilot projects.
 
@@ -6,7 +6,7 @@ Status: frozen at the end of phase 0 (2026-11-25). This file is the source of tr
 
 This document describes a software development methodology for projects in which AI agents write all or part of the code, supervised by one or more people. It covers requirements, technical decisions, work management, implementation, verification, security and code maintenance.
 
-The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.2: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in section 13.
+The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.3: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in sections 13 and 14.
 
 **Scope.** The methodology applies to:
 
@@ -270,7 +270,7 @@ Gates apply the effective level, taking recorded derogations into account. The m
 - The decisions file records P1–P3 with provenance and reasons, the recommended and adopted profiles, the justification for any gap and the rules version.
 - The PR description contains a structured block with M1–M4 and their provenance, the signals, the change level, the effective level, the decisive factors and the rules version. It also records two applicability conditions used by 6.3: whether the change alters behavior, and whether it changes a control artifact (4.6), which is always M1 = security. The agent proposes them with their provenance and the owner confirms; a missing condition is refused, an unknown one counts as yes.
 - A change is classified before implementation and the classification is reconfirmed before merge, because it can change during the work (for example, when a dependency is added).
-- The gate validates the classification block and recomputes the change level and the effective level with the classifier, the rules and the decisions file of the main branch. A missing, invalid or inconsistent block, or one that does not refer to the PR's latest commit, cannot produce a successful gate result. The calculation does not prove that the declared inputs are true: confirming them remains the owner's responsibility.
+- The gate validates the classification block and recomputes the change level and the effective level with the classifier, the rules and the decisions file of the main branch. A missing, invalid or inconsistent block, or one that does not refer to the PR's latest commit, cannot produce a successful result of the validation run from its trusted source (4.6). Where the platform can accept for the merge an unrelated successful result (4.6), or the result of validating a block other than the one the PR carries when merged, the validation is advisory (6.4), not binding: the reconfirmation of the classification before merge is then a process requirement for the owner, not a guarantee of the check. The calculation does not prove that the declared inputs are true: confirming them remains the owner's responsibility.
 
 ### 3.7 Questions the agent asks
 
@@ -693,6 +693,8 @@ A missing or incomplete run is never evidence that no secret was pushed. When de
 
 In phase 1, required checks blocked the merge on a public repository with an active ruleset and no applicable bypass permissions. Classic branch protection on a public repository was not tested; the expected source of required status checks was not pinned and remains a Q9 check (phase-1 capability matrix: P1, P5–P9, V1, V2, V6).
 
+On public repositories with GitHub Free, a required check does not guarantee that the classification block the PR carries when merged was validated from the trusted source (3.6, 4.6). On a public repository of a personal account, with the check required, its expected app pinned and no bypass actors, the merge was allowed after the block was edited without a new run, for a PR without a block that shared its head with a PR whose block passed, and with a result of the same name produced by a workflow added by the PR, with the block in a file of the commit (block-in-file feasibility record, `docs/audit/block-in-file-feasibility.md`: A2, A3, C2; the first two were found in step 3 of the field test, `docs/audit/field-test-step-3.md`). On private repositories required checks are not available (table above). The validation of the classification is therefore advisory on both repository types, and the reconfirmation of the classification before merge remains a process requirement for the owner.
+
 With a single account acting as both PR author and sole code owner, required code-owner review did not block the merge with zero required approvals. With one required approval, the merge was blocked by the approval requirement, and self-approval was refused. In the configurations tested, the owner's review remains a process step rather than a server-enforced approval (6.3; phase-1 capability matrix: P10). Enforcement with multiple accounts was not tested.
 
 **Control status summary.** After changing a protection setting, the bootstrap reads the effective state back: a successful request is not evidence that the protection is active (phase-1 capability matrix: V7). From the decisions file and the platform check, the bootstrap generates a summary of the controls that are **blocking**, **advisory** (they report but do not block) and **absent**. Whether a control blocks is distinct from whether the methodology makes it mandatory. The summary is generated, not written by hand, and is referenced in PRs, so that no message presents an advisory control as blocking.
@@ -977,3 +979,12 @@ v5.2 corrects problems found in phase 2 and in the field test on the first pilot
 | 4 | 4.4 | Example aligned with schema v1: a reason for every factor, review conditions, adopted practices; platform data, approval and controls removed; the representation of controls stated as not yet defined | Schema v1 |
 | 5 | 4.4 | The decisions file also contains the adopted catalogue practices | Schema v1 |
 | 6 | 5.2, 10 | Q16 closed: the first pilot project | Pilot |
+
+## 14. Changes after step 3 of the field test (v5.3)
+
+v5.3 records a limit found in step 3 of the field test on the first pilot project and in the feasibility test that followed it, as approved on 17 December 2026. Origin: **Step 3** = step 3 of the field test on the first pilot project; **Feasibility** = the feasibility test of the classification block in a file; **Review** = the independent review of v5.3.
+
+| # | Section | Change | Origin |
+| --- | --- | --- | --- |
+| 1 | 3.6 | A missing, invalid, inconsistent or outdated block cannot produce a successful result of the validation run from its trusted source. Where the platform can accept for the merge an unrelated successful result, or the result of validating a block other than the one the PR carries when merged, the validation is advisory, not binding, and the reconfirmation of the classification before merge is a process requirement for the owner | Step 3, Feasibility |
+| 2 | 6.4 | On public repositories with GitHub Free a required check does not guarantee that the classification block merged with the PR was validated from the trusted source, and on private ones required checks are not available: the validation of the classification is advisory on both repository types | Step 3, Feasibility, Review |
