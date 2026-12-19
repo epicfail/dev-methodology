@@ -570,7 +570,7 @@ The checks that block integration are deterministic (tests, static analysis, sca
 
 ### 6.3 Activities by level and security controls
 
-What a change requires depends on its effective level (3.4). **General guarantees** apply to every change of that level; **specific activities** apply only when their pertinence criterion is met. This document states control types and blocking rules; the tools named are replaceable examples. The guarantees actually available depend on the repository type (6.4).
+What a change requires depends on its effective level (3.4). **General guarantees** apply to every change of that level, except the two that presuppose a behavior change (below); **specific activities** apply only when their pertinence criterion is met. This document states control types and blocking rules; the tools named are replaceable examples. The guarantees actually available depend on the repository type (6.4).
 
 **General guarantees.** Levels are cumulative. Guarantees that presuppose a certain nature of the change apply only when that condition holds, as recorded in the PR block (3.6). "New or changed behavior covered by a test with a short description" and "Test verification independent of the implementing agent" presuppose that the change alters behavior. No other general guarantee presupposes it: "Tests run locally before the PR" and "CI execution of tests and further checks" apply at their levels to every change.
 
