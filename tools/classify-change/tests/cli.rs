@@ -137,6 +137,88 @@ fn unreadable_file_exits_2() {
     );
 }
 
+// --- profile ------------------------------------------------------------------------------
+
+fn profile(decisions: &str) -> Output {
+    run(&["profile", "--decisions", &fixture(decisions)])
+}
+
+#[test]
+fn recommended_profile_goes_to_standard_output_with_status_0() {
+    let output = profile("decisions-light.yaml");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "recommended_profile: light\ndecisive: [data, exposure]\n"
+    );
+    assert!(output.stderr.is_empty());
+}
+
+/// R2. §3.6: "It is deterministic: the same input and the same rules version give the same
+/// result."
+#[test]
+fn profile_same_input_gives_the_same_output() {
+    let first = profile("decisions-light.yaml");
+    for _ in 0..5 {
+        assert_eq!(profile("decisions-light.yaml"), first);
+    }
+}
+
+#[test]
+fn profile_mismatch_exits_1() {
+    let output = profile("decisions-recommended-mismatch.yaml");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.starts_with("recommended_profile_mismatch at (decisions file): "),
+        "{stderr}"
+    );
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+#[test]
+fn profile_wrong_usage_exits_2() {
+    let decisions = fixture("decisions-light.yaml");
+    let cases: [&[&str]; 6] = [
+        &["profile"],
+        &["profile", "--decisions"],
+        &["profile", "--block", &decisions],
+        &[
+            "profile",
+            "--decisions",
+            &decisions,
+            "--decisions",
+            &decisions,
+        ],
+        &["profile", "--decisions", &decisions, "--extra"],
+        &["profile", &decisions],
+    ];
+    for args in cases {
+        let output = run(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .starts_with("usage: "),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn profile_unreadable_file_exits_2() {
+    let output = profile("absent.yaml");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .starts_with("error: cannot read ")
+    );
+}
+
 // --- verify -------------------------------------------------------------------------------
 
 const HEAD: &str = "89abcdef0123456789abcdef0123456789abcdef";

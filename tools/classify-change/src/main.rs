@@ -1,3 +1,6 @@
+//! `classify-change profile --decisions <file>`: computes the recommended profile of a
+//! decisions file from its project factors, and checks the one recorded there.
+//!
 //! `classify-change compute --block <file> --decisions <file>`: computes the change level and
 //! the effective level of a classification block, with the adopted profile and the rules
 //! version of a decisions file.
@@ -6,19 +9,20 @@
 //! the block from a pull request description and checks it against the head of the pull
 //! request and a new calculation.
 //!
-//! Exit status, for both: 0 computed or verified, the `result` section on standard output; 1
-//! refused, one line per diagnostic on standard error; 2 usage or read error, on standard
-//! error. The classifier reads no environment variables, uses no network or clock and writes
-//! no files.
+//! Exit status, for all three: 0 computed or verified, the result on standard output (for
+//! `compute` and `verify`, the `result` section); 1 refused, one line per diagnostic on
+//! standard error; 2 usage or read error, on standard error. The classifier reads no
+//! environment variables, uses no network or clock and writes no files.
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use classify_change::{Diagnostic, Outcome};
+use classify_change::Diagnostic;
 
-const USAGE: &str = "usage: classify-change compute --block <file> --decisions <file>
+const USAGE: &str = "usage: classify-change profile --decisions <file>
+       classify-change compute --block <file> --decisions <file>
        classify-change verify --description <file> --head <commit> --decisions <file>";
 
 fn main() -> ExitCode {
@@ -27,11 +31,9 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     match outcome {
-        Ok(outcome) => {
+        Ok(output) => {
             // The exit status already reports the outcome if standard output is closed.
-            let _ = std::io::stdout()
-                .lock()
-                .write_all(outcome.to_yaml().as_bytes());
+            let _ = std::io::stdout().lock().write_all(output.as_bytes());
             ExitCode::SUCCESS
         }
         Err(diagnostics) => {
@@ -44,13 +46,16 @@ fn main() -> ExitCode {
     }
 }
 
-/// The outcome of the command, or `None` once a usage or read error has been reported.
-fn run(args: &[OsString]) -> Option<Result<Outcome, Vec<Diagnostic>>> {
+/// The output of the command, or `None` once a usage or read error has been reported.
+fn run(args: &[OsString]) -> Option<Result<String, Vec<Diagnostic>>> {
     let (command, options) = args.split_first().or_else(usage)?;
-    if command == "compute" {
+    if command == "profile" {
+        let [decisions] = values(options, ["--decisions"]).or_else(usage)?;
+        Some(classify_change::profile(&read(decisions)?).map(|outcome| outcome.to_yaml()))
+    } else if command == "compute" {
         let [block, decisions] = values(options, ["--block", "--decisions"]).or_else(usage)?;
         let (block, decisions) = (read(block), read(decisions));
-        Some(classify_change::compute(&block?, &decisions?))
+        Some(classify_change::compute(&block?, &decisions?).map(|outcome| outcome.to_yaml()))
     } else if command == "verify" {
         let [description, head, decisions] =
             values(options, ["--description", "--head", "--decisions"]).or_else(usage)?;
@@ -59,7 +64,10 @@ fn run(args: &[OsString]) -> Option<Result<Outcome, Vec<Diagnostic>>> {
             .filter(|head| classify_change::is_full_commit(head))
             .or_else(usage)?;
         let (description, decisions) = (read(description), read(decisions));
-        Some(classify_change::verify(&description?, head, &decisions?))
+        Some(
+            classify_change::verify(&description?, head, &decisions?)
+                .map(|outcome| outcome.to_yaml()),
+        )
     } else {
         usage()
     }

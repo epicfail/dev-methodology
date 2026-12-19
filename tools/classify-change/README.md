@@ -1,9 +1,10 @@
 # classify-change
 
-Minimal change classifier for step 2 of the field test (`docs/roadmap.md`, "Field test"). It
-applies the thresholds of specification §3.3 and §3.4 to the factor values of one change,
-following the roles and the input rules of §3.6. It does not meet the exit criterion of phase
-3, and it is product code that does not yet govern this repository.
+Change classifier of the methodology. It applies the thresholds of specification §3.2, §3.3
+and §3.4, following the roles and the input rules of §3.6: `profile` computes the recommended
+profile of a project from its factors, `compute` the level of one change from its factor
+values. It was written for step 2 of the field test (`docs/roadmap.md`, "Field test"); phase 3
+added `profile`. It is product code that does not yet govern this repository.
 
 The agent proposes the values with their provenance, the owner confirms them, and the
 classifier computes. The calculation does not prove that the declared values are true (§3.6).
@@ -13,6 +14,7 @@ description against the head of the pull request and a new calculation (see "Ver
 
 ## Use
 
+    classify-change profile --decisions <file>
     classify-change compute --block <file> --decisions <file>
     classify-change verify --description <file> --head <commit> --decisions <file>
 
@@ -24,7 +26,7 @@ description against the head of the pull request and a new calculation (see "Ver
 
 | Exit status | Meaning | Output |
 | --- | --- | --- |
-| 0 | Computed, or verified | The `result` section on standard output |
+| 0 | Computed, or verified | On standard output: for `profile`, the recommended profile and its decisive factors; for `compute` and `verify`, the `result` section |
 | 1 | Refused | One line per diagnostic on standard error: `<id> at <path> (line <n>): <message>` |
 | 2 | Usage or read error | A message on standard error |
 
@@ -37,15 +39,39 @@ A project installs it at a recorded commit of this repository:
 
 ## Rules version
 
-For the field test, the rules version is the full commit of this repository at which the
-classifier is built. The rules table (`src/rules.rs`) is compiled into the binary, so that
+The rules version is the full commit of this repository at which the classifier is built, as
+decided in phase 3. The rules table (`src/rules.rs`) is compiled into the binary, so that
 commit identifies its content. The project records it in `rules_version` of its decisions file,
-and the block repeats it. The format of `rules_version` in general is decided in phase 3
-(`../decisions-file/schema-v1.md`).
+and the block repeats it.
 
 `compute` refuses a block whose `rules_version` differs from the decisions file's. It compares
 the two texts only: it does not check their format, and the binary does not know its own
 commit. That the installed classifier is the recorded one is checked by whoever installs it.
+`profile` reads no rules version.
+
+## Profile
+
+`profile` validates the decisions file with the schema v1 validator, computes the recommended
+profile from `project_factors` and compares it with `profile.recommended`.
+
+| Rule | Content | Source |
+| --- | --- | --- |
+| Table | `data` (rows) by `exposure` (columns), the table of §3.2 | §3.2 |
+| Impact | `impact` `severe` makes the profile `rigorous`, whatever the table gives. The other values change nothing | §3.2 |
+| Unknown | A factor with `unknown` provenance must have the most unfavorable value: `sensitive`, `internet` or `severe`. Otherwise the validator refuses the file: the value is refused, not corrected | §3.6; schema v1, O4; owner decision (issue #49) |
+| Decisive factors | `data` and `exposure` when the table sets the profile, then `impact` when it is `severe`. This follows the rule of the change level: the inputs that reach the result | §3.6; owner decision (issue #49) |
+| Recorded profile | A `profile.recommended` different from the computed one, in either direction, is refused with `recommended_profile_mismatch`. A project that wants more rigor raises `profile.adopted` | §3.6; owner decision (issue #49) |
+
+Output, for the project factors of the §4.4 example (`ordinary`, `local`, `recoverable`):
+
+    recommended_profile: light
+    decisive: [data, exposure]
+
+`compute` and `verify` do not run this check. They read only the adopted profile, which is the
+one that enters the effective level (§3.2).
+
+The scenarios are in `tests/profile.rs`. The owner approved their expected results row by row,
+each with the sentence of the specification it comes from (issue #49).
 
 ## Block
 
@@ -118,7 +144,8 @@ result:
 Diagnostic identifiers: `invalid_decisions_file`, `invalid_yaml`, `missing_field`,
 `unknown_field`, `invalid_value`, `unknown_requires_declared`, `critical_not_allowed`,
 `control_artifact_requires_security`, `rules_version_mismatch`; for `verify` also
-`missing_block`, `invalid_description`, `commit_mismatch`, `result_mismatch`.
+`missing_block`, `invalid_description`, `commit_mismatch`, `result_mismatch`. `profile` uses
+`invalid_decisions_file` and `recommended_profile_mismatch`.
 
 ## Verify
 
@@ -163,18 +190,24 @@ after the opening fence.
 - Text that imitates a block without a fence, such as an indented code block, is not detected.
   A person sees it next to the block and may read it as the block; `verify` ignores it.
 - `verify` checks one description at one moment. Re-running it when the description or the
-  head changes, and making its result binding for the merge, belong to the workflow and the
-  ruleset that call it (step 3 of the field test), not to the classifier.
+  head changes belongs to the workflow that calls it (step 3 of the field test), not to the
+  classifier. On GitHub Free that result is advisory, not binding, on both repository types
+  (specification v5.3, §3.6 and §6.4).
 
 ## Not covered
 
-- The recommended profile from P1–P3 (§3.2): only the adopted profile is read.
+- The presumptive indicators of "severe" (§3.2): `impact` is declared, not recomputed (§3.6).
 - Automatic detection of factors and critical characteristics from the diff: every value is
   declared, with its provenance.
-- Derogations, and the guarantees and activities of §6.3 that follow from the level.
+- Derogations, and the guarantees and activities of §6.3 that follow from the level. They are
+  not computed in phase 3, by decision of the owner (issue #49).
 - Review conditions (§3.5), the order of pull requests when the profile changes (§4.6), and
   the owner's confirmation, which the block does not record.
-- Running on pull requests. `verify` checks a description it is given; nothing in this
-  classifier stops a pull request whose block was altered. The binding check is the workflow
-  and the ruleset of step 3 of the field test, and the full gate is phase 4.
-- The full scenario suite of phase 3. Linux only.
+- Running on pull requests, and running `profile` automatically. `verify` checks a description
+  it is given; nothing in this classifier stops a pull request whose block was altered. The
+  check of step 3 of the field test runs `verify` and is advisory (see "Limits" above); hooks,
+  CI and the gate are phase 4.
+- The scenarios of §8.2 that belong to phase 4 (a private repository without merge blocking, a
+  decisions file changed together with code), and the scenario of this repository itself,
+  deferred to phase 6.
+- Linux only.
