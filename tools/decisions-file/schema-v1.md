@@ -91,7 +91,7 @@ Types follow the YAML 1.2 core schema, read conservatively.
 | Path | Basis | Required | Allowed values | Rules |
 | --- | --- | --- | --- | --- |
 | `schema_version` | §4.4 | Yes | Exactly the plain scalar `1` (see [Lexical rules](#lexical-rules)) | Checked once the document is structurally valid and before any semantic check. Absent, another value or another type (`"1"`, `1.0`): only `unsupported_schema_version` is reported |
-| `rules_version` | §3.6, §4.4 | Yes | Non-empty string | Format decided in phase 3 (§3.6); not checked against a rules table |
+| `rules_version` | §3.6, §4.4 | Yes | Non-empty string | The full commit of this repository at which `classify-change` is built, as decided in phase 3 (§3.6, issue #49). The validator checks neither the format nor the commit |
 | `project_factors` | §3.2, §3.6, §4.4 | Yes | Mapping of the three factors | |
 | `project_factors.data` | §3.2 (P1) | Yes | Mapping: `value`, `provenance`, `reason` | |
 | `project_factors.data.value` | §3.2 | Yes | `none`, `ordinary`, `sensitive` | |
@@ -100,13 +100,13 @@ Types follow the YAML 1.2 core schema, read conservatively.
 | `project_factors.exposure` | §3.2 (P2) | Yes | Mapping: `value`, `provenance`, `reason` | |
 | `project_factors.exposure.value` | §3.2 | Yes | `local`, `private_network`, `internet` | The specification's "Private network" is written `private_network` |
 | `project_factors.exposure.provenance` | §3.6 | Yes | `detected`, `declared`, `unknown` | `unknown` requires `internet` (O4) |
-| `project_factors.exposure.reason` | §4.4 | Yes | Non-empty string | §4.4 asks for reasons; its example omits this one |
+| `project_factors.exposure.reason` | §4.4 | Yes | Non-empty string | |
 | `project_factors.impact` | §3.2 (P3) | Yes | Mapping: `value`, `provenance`, `reason` | |
 | `project_factors.impact.value` | §3.2 | Yes | `negligible`, `recoverable`, `severe` | |
 | `project_factors.impact.provenance` | §3.6 | Yes | `detected`, `declared`, `unknown` | `unknown` requires `severe` (O4) |
 | `project_factors.impact.reason` | §4.4 | Yes | Non-empty string | |
 | `profile` | §3.2, §3.6, §4.4 | Yes | Mapping | |
-| `profile.recommended` | §3.2, §3.6 | Yes | `light`, `intermediate`, `rigorous` | Not recomputed from the factors (O3) |
+| `profile.recommended` | §3.2, §3.6 | Yes | `light`, `intermediate`, `rigorous` | Not recomputed by the validator (O3). `classify-change profile` recomputes it from `project_factors` and refuses a different value (issue #49) |
 | `profile.adopted` | §3.2, §4.4 | Yes | `light`, `intermediate`, `rigorous` | |
 | `profile.gap_justification` | §3.2, §4.4 | Only when `adopted` is lower than `recommended` | Non-empty string | Design choice: rejected when there is no gap, so that a stale justification cannot remain |
 | `permanent_derogations` | §4.4, §6.3 | Yes; `[]` when there are none | List of mappings | At most one entry per activity (design choice) |
@@ -255,8 +255,9 @@ and resolves scalar types itself. The library's document loader is not used.
 Schema v1 may be revised during its initial implementation. Once another merged component
 depends on its published structure, incompatible changes require coordinated updates and
 explicit compatibility handling; after operational adoption, incompatible changes require a
-new `schema_version` and migration guidance (§8.5). Tightening the format of `rules_version`
-(phase 3) or `methodology_version` (B2) follows the same criterion.
+new `schema_version` and migration guidance (§8.5). Adding a check of the format of
+`rules_version` (decided in phase 3, not checked) or of `methodology_version` (B2) follows the
+same criterion.
 
 Revisions during the initial implementation, each incompatible with files accepted before it;
 `schema_version` stays `1`:
