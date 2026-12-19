@@ -393,8 +393,10 @@ fn several_factors_at_the_highest_level_are_all_decisive() {
     );
 }
 
+/// The `result` section, then the `activities` section (§6.3): without a behavior change,
+/// neither `described_tests` nor `test_verification` (`tests/activities.rs`).
 #[test]
-fn output_is_the_result_section() {
+fn output_is_the_result_section_then_the_activities() {
     let block = Block {
         m4: "significant",
         critical: Some(leak(critical(["no", "yes", "no", "no", "no"]))),
@@ -402,7 +404,7 @@ fn output_is_the_result_section() {
     };
     assert_eq!(
         run(&block.yaml(), "light").to_yaml(),
-        "result:\n  change_level: high\n  effective_level: rigorous\n  decisive: [m4]\n  licence_decision_required: no\n"
+        "result:\n  change_level: high\n  effective_level: rigorous\n  decisive: [m4]\n  licence_decision_required: no\nactivities:\n  required: [branch_and_pr, main_branch_protection, secret_scanning, classification_block, local_tests, work_item, ci_checks, owner_review, specification_and_plan, independent_review, dependency_verification]\n  derogated: []\n"
     );
 }
 

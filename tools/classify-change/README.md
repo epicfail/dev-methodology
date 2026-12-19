@@ -3,8 +3,10 @@
 Change classifier of the methodology. It applies the thresholds of specification §3.2, §3.3
 and §3.4, following the roles and the input rules of §3.6: `profile` computes the recommended
 profile of a project from its factors, `compute` the level of one change from its factor
-values. It was written for step 2 of the field test (`docs/roadmap.md`, "Field test"); phase 3
-added `profile`. It is product code that does not yet govern this repository.
+values, and the general guarantees and specific activities that §6.3 requires for that change.
+It was written for step 2 of the field test (`docs/roadmap.md`, "Field test"); phase 3 added
+`profile`, and phase 4 the activities of §6.3. It is product code that does not yet govern this
+repository.
 
 The agent proposes the values with their provenance, the owner confirms them, and the
 classifier computes. The calculation does not prove that the declared values are true (§3.6).
@@ -26,7 +28,7 @@ description against the head of the pull request and a new calculation (see "Ver
 
 | Exit status | Meaning | Output |
 | --- | --- | --- |
-| 0 | Computed, or verified | On standard output: for `profile`, the recommended profile and its decisive factors; for `compute` and `verify`, the `result` section |
+| 0 | Computed, or verified | On standard output: for `profile`, the recommended profile and its decisive factors; for `compute` and `verify`, the `result` section, then the `activities` section (see "Activities"), which the block does not hold |
 | 1 | Refused | One line per diagnostic on standard error: `<id> at <path> (line <n>): <message>` |
 | 2 | Usage or read error | A message on standard error |
 
@@ -67,8 +69,8 @@ Output, for the project factors of the §4.4 example (`ordinary`, `local`, `reco
     recommended_profile: light
     decisive: [data, exposure]
 
-`compute` and `verify` do not run this check. They read only the adopted profile, which is the
-one that enters the effective level (§3.2).
+`compute` and `verify` do not run this check. Of the two profiles they read only the adopted
+one, which is the one that enters the effective level (§3.2).
 
 The scenarios are in `tests/profile.rs`. The owner approved their expected results row by row,
 each with the sentence of the specification it comes from (issue #49).
@@ -112,11 +114,11 @@ result:
 | `factors.m4.value` | Yes | `none`, `existing` (change to existing dependencies), `significant` (significant introduction or change), `unknown` |
 | `factors.m4.critical` | Exactly when `m4` is `significant` | The five groups of §3.3 — `sensitive_function`, `executes_code`, `identity_provenance`, `status`, `licence` — each `yes` (present), `no` or `unknown` |
 | `signals.external_data_flow.value` | Yes | `yes`, `no`, `unknown` |
-| `conditions.alters_behavior.value` | Yes | `yes`, `no`, `unknown`. Used by the guarantees of §6.3, not by the calculation |
-| `conditions.changes_control_artifact.value` | Yes | `yes`, `no`, `unknown` |
+| `conditions.alters_behavior.value` | Yes | `yes`, `no`, `unknown`. Used by the activities of §6.3 (see "Activities"), not by the levels |
+| `conditions.changes_control_artifact.value` | Yes | `yes`, `no`, `unknown`. Used by the activities of §6.3 |
 | `….provenance` | Yes, for every factor, signal and condition | `detected` or `declared` (§3.7); `unknown` values are always `declared` |
 | `….reason` | Yes | Free text |
-| `result` | For `compute`, no, and it is not read. For `verify`, yes, with its four fields | The output of `compute` |
+| `result` | For `compute`, no, and it is not read. For `verify`, yes, with its four fields | The `result` section of the output of `compute`, without the `activities` section |
 
 - **Missing and unknown (§3.6).** A field that is absent or not filled in (empty, `null`, `~`)
   makes the calculation refused. An `unknown` value counts as the most unfavorable one; an
@@ -140,12 +142,78 @@ result:
 | Effective level | The higher of the adopted profile (`profile.adopted`) and the change level, as in the table of §3.4 | §3.4 |
 | Decisive factors | The factors, and the signal when present, that reach the change level, if the change level sets the effective level; then `profile`, if the adopted profile sets it | §3.6 |
 | Control artifacts | `changes_control_artifact` `yes` or `unknown` with `m1` `form` or `logic` is refused: such a change is always M1 = security | §3.6 |
+| Behavior change | `alters_behavior` `yes` or `unknown` with `m1` `form` is refused: form is "without effects on behavior" and changes "neither the program's behavior, the execution or effectiveness of tests, nor a control". Whoever does not know whether a change alters behavior declares `m1` `unknown`, or `logic` | §3.3; owner decision I-6 (issue #54) |
 
 Diagnostic identifiers: `invalid_decisions_file`, `invalid_yaml`, `missing_field`,
 `unknown_field`, `invalid_value`, `unknown_requires_declared`, `critical_not_allowed`,
-`control_artifact_requires_security`, `rules_version_mismatch`; for `verify` also
-`missing_block`, `invalid_description`, `commit_mismatch`, `result_mismatch`. `profile` uses
-`invalid_decisions_file` and `recommended_profile_mismatch`.
+`control_artifact_requires_security`, `behavior_change_excludes_form`,
+`rules_version_mismatch`; for `verify` also `missing_block`, `invalid_description`,
+`commit_mismatch`, `result_mismatch`. `profile` uses `invalid_decisions_file` and
+`recommended_profile_mismatch`.
+
+## Activities
+
+After the `result` section, `compute` and `verify` print the general guarantees and specific
+activities that §6.3 requires for the change, with the identifiers of the decisions file
+(`../decisions-file/schema-v1.md`, "Activity identifiers"), in the order of that list. For the
+block of "Block" above:
+
+```yaml
+activities:
+  required: [branch_and_pr, main_branch_protection, secret_scanning, classification_block, described_tests, local_tests, work_item, ci_checks, test_verification, owner_review, specification_and_plan, independent_review, dependency_verification]
+  derogated: []
+```
+
+- `required`: the general guarantees that apply and the specific activities that are pertinent
+  at the effective level, without those with a permanent derogation.
+- `derogated`: those that apply or are pertinent and have an entry in `permanent_derogations`
+  of the decisions file. A permanent derogation of an activity that does not apply to the
+  change is not listed: a choice of the owner, not a rule of the specification (scenario D2,
+  issue #54). The decisions file is read as decision I-3 sets.
+- The section is not part of the block: `verify` compares only `result`, and a block that
+  holds an `activities` section is refused with `unknown_field`. The lists follow from the
+  inputs of the block, the effective level and the decisions file, so a new calculation gives
+  them again.
+- `result.decisive` does not change: it names the inputs of the levels. The inputs of each
+  entry of the lists are in the tables below (owner decision I-2, issue #54).
+
+"From level" is the lowest effective level at which the entry applies; "All" in §6.3 is
+`light`. An `unknown` value counts as the most unfavorable one (§3.6).
+
+| General guarantee | From level | Condition | Source |
+| --- | --- | --- | --- |
+| `branch_and_pr`, `main_branch_protection`, `secret_scanning`, `classification_block`, `local_tests` | `light` | — | §6.3 |
+| `described_tests` | `light` | `alters_behavior` `yes` or `unknown` | §6.3 |
+| `work_item`, `ci_checks`, `owner_review` | `intermediate` | — | §6.3 |
+| `test_verification` | `intermediate` | `alters_behavior` `yes` or `unknown` | §6.3 |
+| `specification_and_plan`, `independent_review` | `rigorous` | — | §6.3 |
+
+| Specific activity | From level | Pertinent when | Source |
+| --- | --- | --- | --- |
+| `dependency_verification` | `light` | `m4` `significant` or `unknown` | §6.3 |
+| `restoration_test` | `light` | `m3` `procedure` | §6.3 |
+| `irreversibility_confirmation` | `light` | `m3` `irreversible` or `unknown`: an unknown reversibility counts as irreversible, not as reversible by procedure | §6.3, §3.1; owner decision I-5 (issue #54) |
+| `external_flow_sheet` | `light` | `external_data_flow` `yes` or `unknown` | §6.3 |
+| `control_change_test` | `light` | `changes_control_artifact` `yes` or `unknown` | §6.3 |
+| `threat_analysis` | `rigorous` | `m1` `security` or `unknown`, `m2` `sensitive` or `unknown`, or `external_data_flow` `yes` or `unknown` | §6.3 |
+| `security_checks` | `intermediate` | `m1` `security` or `unknown`, or `m2` `sensitive` or `unknown` | §6.3 |
+
+Consequences of these rules, not choices of the classifier:
+
+- A change to a control artifact is always M1 = security (§3.6), so its level is rigorous and
+  `threat_analysis` and `security_checks` are pertinent too.
+- The criteria of `security_checks` always give the high level, so its "From level" never
+  decides.
+- `compute` never gives `described_tests` at `light`: a change that alters behavior, or may
+  alter it, is not `form` (see "Calculation"), so its effective level is at least
+  `intermediate`. The rules table still holds the row of §6.3.
+
+The lists say what §6.3 requires, not what was done, nor whether the platform can enforce it.
+See "Not covered".
+
+The scenarios are in `tests/activities.rs`. The owner approved their expected results on
+2026-12-20, each with the sentence of the specification it comes from (plan of block I,
+issue #54).
 
 ## Verify
 
@@ -199,8 +267,20 @@ after the opening fence.
 - The presumptive indicators of "severe" (§3.2): `impact` is declared, not recomputed (§3.6).
 - Automatic detection of factors and critical characteristics from the diff: every value is
   declared, with its provenance.
-- Derogations, and the guarantees and activities of §6.3 that follow from the level. They are
-  not computed in phase 3, by decision of the owner (issue #49).
+- Whether the guarantees and activities of §6.3 were carried out: automated checks belong to
+  the gate, tests in CI, test verification and the checks of the tech package to phase 5,
+  process activities to the owner. Proportion ("for a typo, one sentence in the work item") and
+  the "not verifiable" outcome of §6.1 are not computed either.
+- Whether a protection is available or blocking on the platform. Visibility and plan "change
+  which protections can be enabled, not the risk" (§3.1): the control summary states it
+  (§6.4).
+- Single derogations, the required decisions (irreversible change, licence, external flow)
+  and the record of non-pertinence. The classifier determines from the confirmed factors which
+  activities are not pertinent, but does not record the reason and the confirmation of
+  non-pertinence that §6.3 requires for each activity; that record stays outside the
+  calculation. An activity derogated for one pull request only stays in `required` (owner
+  decision I-4, issue #54). `licence_decision_required` stays in `result`.
+- Whether a file is a control artifact: `changes_control_artifact` is declared.
 - Review conditions (§3.5), the order of pull requests when the profile changes (§4.6), and
   the owner's confirmation, which the block does not record.
 - Running on pull requests, and running `profile` automatically. `verify` checks a description

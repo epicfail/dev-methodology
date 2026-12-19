@@ -1,14 +1,16 @@
-//! Rules table: the thresholds of specification §3.2, §3.3 and §3.4 as data.
+//! Rules table: the thresholds of specification §3.2, §3.3 and §3.4, and the general
+//! guarantees and specific activities of §6.3, as data.
 //!
 //! This module holds only the tables; the calculation that uses them is in the crate root.
-//! Every function is an exhaustive `match`, so the compiler rejects a value without a level.
+//! Every function is an exhaustive `match`, so the compiler rejects a value without a level,
+//! and an activity without a level or a criterion.
 //! The rules version is the commit of the methodology repository at which the classifier is
 //! built: the tables are compiled into the binary, so that commit identifies their content.
 //!
 //! "Unknown" maps to the level of the most unfavorable value (§3.6); the tests below check it.
 //! The tables of the recommended profile are checked value by value in `tests/profile.rs`.
 
-use crate::{Answer, Data, Exposure, Impact, Level, M1, M2, M3, M4, Profile};
+use crate::{Activity, Answer, Criteria, Data, Exposure, Impact, Level, M1, M2, M3, M4, Profile};
 
 /// Recommended profile from data (rows) and exposure (columns), the table of §3.2.
 pub const fn data_exposure(data: Data, exposure: Exposure) -> Profile {
@@ -116,6 +118,67 @@ pub const fn effective_level(profile: Profile, change: Level) -> Profile {
         (Profile::Intermediate, Level::High) => Profile::Rigorous,
         (Profile::Rigorous, _) => Profile::Rigorous,
     }
+}
+
+/// The effective level from which a general guarantee or a specific activity applies: the
+/// level columns of the two tables of §6.3. "All" is light.
+pub const fn from_level(activity: Activity) -> Profile {
+    match activity {
+        Activity::BranchAndPr => Profile::Light,
+        Activity::MainBranchProtection => Profile::Light,
+        Activity::SecretScanning => Profile::Light,
+        Activity::ClassificationBlock => Profile::Light,
+        Activity::DescribedTests => Profile::Light,
+        Activity::LocalTests => Profile::Light,
+        Activity::WorkItem => Profile::Intermediate,
+        Activity::CiChecks => Profile::Intermediate,
+        Activity::TestVerification => Profile::Intermediate,
+        Activity::OwnerReview => Profile::Intermediate,
+        Activity::SpecificationAndPlan => Profile::Rigorous,
+        Activity::IndependentReview => Profile::Rigorous,
+        Activity::DependencyVerification => Profile::Light,
+        Activity::RestorationTest => Profile::Light,
+        Activity::IrreversibilityConfirmation => Profile::Light,
+        Activity::ExternalFlowSheet => Profile::Light,
+        Activity::ControlChangeTest => Profile::Light,
+        Activity::ThreatAnalysis => Profile::Rigorous,
+        Activity::SecurityChecks => Profile::Intermediate,
+    }
+}
+
+/// Whether the condition of a general guarantee or the pertinence criterion of a specific
+/// activity holds (§6.3). Only the two guarantees that presuppose a behavior change have a
+/// condition. "Unknown" counts as the most unfavorable value (§3.6), so M3 unknown counts as
+/// irreversible, not as reversible by procedure (owner decision I-5, issue #54).
+pub const fn criterion(activity: Activity, c: &Criteria) -> bool {
+    let security = matches!(c.m1, M1::Security | M1::Unknown);
+    let sensitive = matches!(c.m2, M2::Sensitive | M2::Unknown);
+    match activity {
+        Activity::BranchAndPr
+        | Activity::MainBranchProtection
+        | Activity::SecretScanning
+        | Activity::ClassificationBlock
+        | Activity::LocalTests
+        | Activity::WorkItem
+        | Activity::CiChecks
+        | Activity::OwnerReview
+        | Activity::SpecificationAndPlan
+        | Activity::IndependentReview => true,
+        Activity::DescribedTests | Activity::TestVerification => c.alters_behavior.counts_as_yes(),
+        Activity::DependencyVerification => matches!(c.m4, M4::Significant | M4::Unknown),
+        Activity::RestorationTest => matches!(c.m3, M3::Procedure),
+        Activity::IrreversibilityConfirmation => matches!(c.m3, M3::Irreversible | M3::Unknown),
+        Activity::ExternalFlowSheet => c.external_data_flow.counts_as_yes(),
+        Activity::ControlChangeTest => c.changes_control_artifact.counts_as_yes(),
+        Activity::ThreatAnalysis => security || sensitive || c.external_data_flow.counts_as_yes(),
+        Activity::SecurityChecks => security || sensitive,
+    }
+}
+
+/// Whether §6.3 requires the activity at the effective level: the level reaches the column of
+/// the activity and its condition or criterion holds.
+pub fn applies(activity: Activity, level: Profile, criteria: &Criteria) -> bool {
+    level >= from_level(activity) && criterion(activity, criteria)
 }
 
 #[cfg(test)]

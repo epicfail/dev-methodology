@@ -24,11 +24,17 @@ fn compute(block: &str) -> Output {
     ])
 }
 
+/// The `result` section, then the `activities` section: every general guarantee at the
+/// rigorous level, because the change alters behavior, and dependency verification, because
+/// M4 is significant (§6.3).
 const DEPENDENCY_RESULT: &str = "result:
   change_level: high
   effective_level: rigorous
   decisive: [m4]
   licence_decision_required: no
+activities:
+  required: [branch_and_pr, main_branch_protection, secret_scanning, classification_block, described_tests, local_tests, work_item, ci_checks, test_verification, owner_review, specification_and_plan, independent_review, dependency_verification]
+  derogated: []
 ";
 
 #[test]

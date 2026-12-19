@@ -8,7 +8,7 @@
 
 use decisions_file::{Key, Node, Value};
 
-use crate::{Answer, Diagnostic, ErrorId, M1, M2, M3, M4, shown};
+use crate::{Answer, Criteria, Diagnostic, ErrorId, M1, M2, M3, M4, shown};
 
 /// The declared input of the calculation.
 pub(crate) struct Input {
@@ -21,11 +21,30 @@ pub(crate) struct Input {
     /// Present exactly when M4 is `significant`.
     pub(crate) critical: Option<Critical>,
     pub(crate) external_data_flow: Answer,
+    /// The two applicability conditions of §3.6, used by the guarantees and activities of
+    /// §6.3, not by the levels.
+    pub(crate) alters_behavior: Answer,
+    pub(crate) changes_control_artifact: Answer,
     /// With its line. Present when the block has a valid one; required when reading with
     /// `published`.
     pub(crate) commit: Option<(String, usize)>,
     /// With its line. Read only with `published`, where it is required.
     pub(crate) result: Option<(Published, usize)>,
+}
+
+impl Input {
+    /// The fields that the conditions and pertinence criteria of §6.3 read.
+    pub(crate) fn criteria(&self) -> Criteria {
+        Criteria {
+            m1: self.m1,
+            m2: self.m2,
+            m3: self.m3,
+            m4: self.m4,
+            external_data_flow: self.external_data_flow,
+            alters_behavior: self.alters_behavior,
+            changes_control_artifact: self.changes_control_artifact,
+        }
+    }
 }
 
 /// The published `result`, as text, for the comparison with the calculation by value.
@@ -230,10 +249,11 @@ impl Reader<'_> {
                 &["alters_behavior", "changes_control_artifact"],
             )
         });
-        let mut control_artifact = None;
+        let (mut alters_behavior, mut control_artifact) = (None, None);
         if let Some(conditions) = &conditions {
-            // Required by §3.6 for the guarantees of §6.3; the calculation does not use it.
-            self.entry(conditions, "alters_behavior", ANSWERS, ENTRY_KEYS);
+            // Required by §3.6 for the guarantees and activities of §6.3; the levels do not
+            // use them.
+            alters_behavior = self.entry(conditions, "alters_behavior", ANSWERS, ENTRY_KEYS);
             control_artifact =
                 self.entry(conditions, "changes_control_artifact", ANSWERS, ENTRY_KEYS);
         }
@@ -247,6 +267,19 @@ impl Reader<'_> {
                 &fields.path,
                 fields.line,
                 "a change to a control artifact, or an unknown answer, requires m1 = security",
+            );
+        }
+
+        // §3.3: form is "without effects on behavior" and changes "neither the program's
+        // behavior, the execution or effectiveness of tests, nor a control".
+        if let (Some((M1::Form, _)), Some((answer, fields))) = (&m1, &alters_behavior)
+            && answer.counts_as_yes()
+        {
+            self.report(
+                ErrorId::BehaviorChangeExcludesForm,
+                &fields.path,
+                fields.line,
+                "a change that alters behavior, or an unknown answer, cannot have m1 = form",
             );
         }
 
@@ -271,6 +304,8 @@ impl Reader<'_> {
             m4: m4?.0,
             critical,
             external_data_flow: external_data_flow?.0,
+            alters_behavior: alters_behavior?.0,
+            changes_control_artifact: control_artifact?.0,
             commit,
             result,
         })

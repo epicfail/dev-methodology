@@ -7,9 +7,10 @@
 //!
 //! [`compute`] reads a classification block and the project's decisions file. The block holds
 //! the factor values that the agent declares and the owner confirms; the decisions file gives
-//! the adopted profile and the rules version. The result is the change level, the effective
-//! level and the decisive factors. The thresholds are in [`rules`]. The block format is
-//! described in `README.md` next to this crate.
+//! the adopted profile, the permanent derogations and the rules version. The result is the
+//! change level, the effective level and the decisive factors, followed by the general
+//! guarantees and specific activities that §6.3 requires for the change. The thresholds are
+//! in [`rules`]. The block format is described in `README.md` next to this crate.
 //!
 //! The calculation does not prove that the declared values are true (§3.6).
 //!
@@ -140,6 +141,96 @@ impl Decisive {
     }
 }
 
+/// A general guarantee or a specific activity of §6.3, with the identifier of the decisions
+/// file (schema v1, "Activity identifiers"). The order is that of the two tables of §6.3 and of
+/// `decisions_file::schema::ACTIVITIES`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Activity {
+    // General guarantees.
+    BranchAndPr,
+    MainBranchProtection,
+    SecretScanning,
+    ClassificationBlock,
+    DescribedTests,
+    LocalTests,
+    WorkItem,
+    CiChecks,
+    TestVerification,
+    OwnerReview,
+    SpecificationAndPlan,
+    IndependentReview,
+    // Specific activities.
+    DependencyVerification,
+    RestorationTest,
+    IrreversibilityConfirmation,
+    ExternalFlowSheet,
+    ControlChangeTest,
+    ThreatAnalysis,
+    SecurityChecks,
+}
+
+impl Activity {
+    /// Every activity, in the order of the output.
+    pub const ALL: [Activity; 19] = [
+        Activity::BranchAndPr,
+        Activity::MainBranchProtection,
+        Activity::SecretScanning,
+        Activity::ClassificationBlock,
+        Activity::DescribedTests,
+        Activity::LocalTests,
+        Activity::WorkItem,
+        Activity::CiChecks,
+        Activity::TestVerification,
+        Activity::OwnerReview,
+        Activity::SpecificationAndPlan,
+        Activity::IndependentReview,
+        Activity::DependencyVerification,
+        Activity::RestorationTest,
+        Activity::IrreversibilityConfirmation,
+        Activity::ExternalFlowSheet,
+        Activity::ControlChangeTest,
+        Activity::ThreatAnalysis,
+        Activity::SecurityChecks,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Activity::BranchAndPr => "branch_and_pr",
+            Activity::MainBranchProtection => "main_branch_protection",
+            Activity::SecretScanning => "secret_scanning",
+            Activity::ClassificationBlock => "classification_block",
+            Activity::DescribedTests => "described_tests",
+            Activity::LocalTests => "local_tests",
+            Activity::WorkItem => "work_item",
+            Activity::CiChecks => "ci_checks",
+            Activity::TestVerification => "test_verification",
+            Activity::OwnerReview => "owner_review",
+            Activity::SpecificationAndPlan => "specification_and_plan",
+            Activity::IndependentReview => "independent_review",
+            Activity::DependencyVerification => "dependency_verification",
+            Activity::RestorationTest => "restoration_test",
+            Activity::IrreversibilityConfirmation => "irreversibility_confirmation",
+            Activity::ExternalFlowSheet => "external_flow_sheet",
+            Activity::ControlChangeTest => "control_change_test",
+            Activity::ThreatAnalysis => "threat_analysis",
+            Activity::SecurityChecks => "security_checks",
+        }
+    }
+}
+
+/// The fields of the block that the conditions of the general guarantees and the pertinence
+/// criteria of the specific activities read (§6.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Criteria {
+    pub m1: M1,
+    pub m2: M2,
+    pub m3: M3,
+    pub m4: M4,
+    pub external_data_flow: Answer,
+    pub alters_behavior: Answer,
+    pub changes_control_artifact: Answer,
+}
+
 /// A project factor that made the recommended profile what it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectFactor {
@@ -188,14 +279,26 @@ pub struct Outcome {
     /// order m1, m2, m3, m4, external data flow, profile.
     pub decisive: Vec<Decisive>,
     pub licence_decision_required: bool,
+    /// The general guarantees that apply and the specific activities that are pertinent at
+    /// the effective level (§6.3), without those with a permanent derogation; in the order of
+    /// [`Activity::ALL`].
+    pub required: Vec<Activity>,
+    /// Those that apply or are pertinent and have a permanent derogation in the decisions
+    /// file; in the same order. Disjoint from `required`.
+    pub derogated: Vec<Activity>,
 }
 
 impl Outcome {
-    /// The `result` section of the block, as YAML, ending with a newline.
+    /// The output of `compute` and `verify`, as YAML, ending with a newline: the `result`
+    /// section of the block, then the `activities` section, which the block does not hold.
     pub fn to_yaml(&self) -> String {
         let decisive: Vec<&str> = self.decisive.iter().map(|d| d.as_str()).collect();
+        let names = |activities: &[Activity]| {
+            let names: Vec<&str> = activities.iter().map(|a| a.as_str()).collect();
+            names.join(", ")
+        };
         format!(
-            "result:\n  change_level: {}\n  effective_level: {}\n  decisive: [{}]\n  licence_decision_required: {}\n",
+            "result:\n  change_level: {}\n  effective_level: {}\n  decisive: [{}]\n  licence_decision_required: {}\nactivities:\n  required: [{}]\n  derogated: [{}]\n",
             self.change_level.as_str(),
             self.effective_level.as_str(),
             decisive.join(", "),
@@ -204,6 +307,8 @@ impl Outcome {
             } else {
                 "no"
             },
+            names(&self.required),
+            names(&self.derogated),
         )
     }
 }
@@ -250,6 +355,8 @@ pub enum ErrorId {
     CriticalNotAllowed,
     /// A change to a control artifact is always M1 = security (§3.6).
     ControlArtifactRequiresSecurity,
+    /// A change that alters behavior, or may, is not M1 = form (§3.3).
+    BehaviorChangeExcludesForm,
     /// The block's rules version differs from the one in the decisions file.
     RulesVersionMismatch,
     /// The pull request description has no fenced code block.
@@ -277,6 +384,7 @@ impl ErrorId {
             ErrorId::UnknownRequiresDeclared => "unknown_requires_declared",
             ErrorId::CriticalNotAllowed => "critical_not_allowed",
             ErrorId::ControlArtifactRequiresSecurity => "control_artifact_requires_security",
+            ErrorId::BehaviorChangeExcludesForm => "behavior_change_excludes_form",
             ErrorId::RulesVersionMismatch => "rules_version_mismatch",
             ErrorId::MissingBlock => "missing_block",
             ErrorId::InvalidDescription => "invalid_description",
@@ -503,13 +611,15 @@ fn calculate(
             ),
         )]);
     }
-    let outcome = classify(&input, project.profile);
+    let outcome = classify(&input, &project);
     Ok((input, outcome))
 }
 
 struct Project {
     profile: Profile,
     rules_version: String,
+    /// The activities of `permanent_derogations`.
+    derogations: Vec<Activity>,
 }
 
 /// Values of the decisions file (schema v1).
@@ -565,10 +675,11 @@ fn validated(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<decision
     Some(root)
 }
 
-/// Validates the decisions file, then reads the adopted profile and the rules version.
+/// Validates the decisions file, then reads the adopted profile, the rules version and the
+/// permanent derogations.
 fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Project> {
     let root = validated(input, diagnostics)?;
-    // A valid file has both fields; the fallback only keeps the function total.
+    // A valid file has these fields; the fallbacks only keep the function total.
     let Some(profile) = choice_at(&root, &["profile", "adopted"], PROFILE_VALUES) else {
         diagnostics.push(decisions_diagnostic(
             "profile.adopted cannot be read".into(),
@@ -579,10 +690,40 @@ fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Pro
         diagnostics.push(decisions_diagnostic("rules_version cannot be read".into()));
         return None;
     };
+    let Some(derogations) = derogations(&root) else {
+        diagnostics.push(decisions_diagnostic(
+            "permanent_derogations cannot be read".into(),
+        ));
+        return None;
+    };
     Some(Project {
         profile,
         rules_version: rules_version.to_owned(),
+        derogations,
     })
+}
+
+/// The `activity` of each entry of `permanent_derogations`. The validator has already checked
+/// that each one is in the closed list and appears at most once.
+fn derogations(root: &decisions_file::Node) -> Option<Vec<Activity>> {
+    let decisions_file::Value::Map(entries) = &root.value else {
+        return None;
+    };
+    let (_, list) = entries
+        .iter()
+        .find(|(key, _)| key.text == "permanent_derogations")?;
+    let decisions_file::Value::Seq(items) = &list.value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| {
+            let text = scalar_at(item, &["activity"])?;
+            Activity::ALL
+                .into_iter()
+                .find(|activity| activity.as_str() == text)
+        })
+        .collect()
 }
 
 /// The scalar at `path`, when it is one of `options`.
@@ -612,8 +753,10 @@ fn scalar_at<'a>(node: &'a decisions_file::Node, path: &[&str]) -> Option<&'a st
     }
 }
 
-/// The calculation proper: §3.3 for the change level, §3.4 for the effective level.
-fn classify(input: &block::Input, profile: Profile) -> Outcome {
+/// The calculation proper: §3.3 for the change level, §3.4 for the effective level, §6.3 for
+/// the guarantees and activities, with the permanent derogations of the decisions file.
+fn classify(input: &block::Input, project: &Project) -> Outcome {
+    let profile = project.profile;
     let critical = input.critical.is_some_and(|c| {
         c.sensitive_function.counts_as_yes()
             || c.executes_code.counts_as_yes()
@@ -650,10 +793,24 @@ fn classify(input: &block::Input, profile: Profile) -> Outcome {
     if profile == effective_level {
         decisive.push(Decisive::Profile);
     }
+    let criteria = input.criteria();
+    let (mut required, mut derogated) = (Vec::new(), Vec::new());
+    for activity in Activity::ALL {
+        if !rules::applies(activity, effective_level, &criteria) {
+            continue;
+        }
+        if project.derogations.contains(&activity) {
+            derogated.push(activity);
+        } else {
+            required.push(activity);
+        }
+    }
     Outcome {
         change_level,
         effective_level,
         decisive,
         licence_decision_required: rules::licence_decision_required(input.m4, licence),
+        required,
+        derogated,
     }
 }
