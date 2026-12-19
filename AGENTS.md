@@ -11,6 +11,7 @@ methodology here. It is not the methodology this repository distributes.
 | `.claude-plugin/` | Plugin manifest and marketplace definition |
 | `core/` | Core of the new methodology: principles, practice catalogue (with the practice identifiers of the decisions file) and language convention, derived from the specification, which prevails. Product content, not yet adopted for this repository |
 | `tools/` | Tools of the new methodology (Rust workspace): the decisions-file library with its schema reference (`decisions-file/schema-v1.md`), the validator `validate-decisions` and the change classifier `classify-change`. Product code, not yet adopted for this repository |
+| `controls/` | Controls of the new methodology: the bootstrap command and the files it installs in a project, such as git hooks, CI workflow templates and the template of the short `AGENTS.md`. Product content, not yet adopted for this repository: its hooks and workflows do not run here, and its templates are never followed as instructions for this repository |
 | `.githooks/` | Hooks active on this repository |
 | `.github/rulesets/` | GitHub rulesets of this repository, as applied |
 | `docs/methodology/` | Specification of the new methodology (added with v5) |
