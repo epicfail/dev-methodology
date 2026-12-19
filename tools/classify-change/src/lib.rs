@@ -1,6 +1,9 @@
-//! Minimal change classifier of the methodology (specification §3.3, §3.4, §3.6), written for
-//! step 2 of the field test (`docs/roadmap.md`, "Field test"). It does not meet the exit
-//! criterion of phase 3.
+//! Classifier of the methodology (specification §3.2–§3.4, §3.6). It was written for step 2
+//! of the field test (`docs/roadmap.md`, "Field test"); phase 3 added the recommended profile.
+//!
+//! [`profile`] reads the project's decisions file and computes the recommended profile from
+//! the project factors, with the decisive factors. It refuses the file when the recommended
+//! profile recorded there differs.
 //!
 //! [`compute`] reads a classification block and the project's decisions file. The block holds
 //! the factor values that the agent declares and the owner confirms; the decisions file gives
@@ -34,6 +37,30 @@ pub enum Profile {
     Light,
     Intermediate,
     Rigorous,
+}
+
+/// P1, data handled (§3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Data {
+    None,
+    Ordinary,
+    Sensitive,
+}
+
+/// P2, exposure (§3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Exposure {
+    Local,
+    PrivateNetwork,
+    Internet,
+}
+
+/// P3, impact of an error (§3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Impact {
+    Negligible,
+    Recoverable,
+    Severe,
 }
 
 /// M1, area touched.
@@ -113,6 +140,24 @@ impl Decisive {
     }
 }
 
+/// A project factor that made the recommended profile what it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectFactor {
+    Data,
+    Exposure,
+    Impact,
+}
+
+impl ProjectFactor {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ProjectFactor::Data => "data",
+            ProjectFactor::Exposure => "exposure",
+            ProjectFactor::Impact => "impact",
+        }
+    }
+}
+
 impl Level {
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -163,6 +208,31 @@ impl Outcome {
     }
 }
 
+/// Recommended profile of the project (§3.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recommendation {
+    pub profile: Profile,
+    /// `Data` and `Exposure` when the table of §3.2 sets the profile, then `Impact` when it
+    /// is severe.
+    pub decisive: Vec<ProjectFactor>,
+}
+
+impl Recommendation {
+    /// The output of `classify-change profile`, as YAML, ending with a newline.
+    pub fn to_yaml(&self) -> String {
+        format!(
+            "recommended_profile: {}\ndecisive: [{}]\n",
+            self.profile.as_str(),
+            self.decisive_list()
+        )
+    }
+
+    fn decisive_list(&self) -> String {
+        let names: Vec<&str> = self.decisive.iter().map(|d| d.as_str()).collect();
+        names.join(", ")
+    }
+}
+
 /// Stable identifiers of the reasons for refusing a calculation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorId {
@@ -191,6 +261,9 @@ pub enum ErrorId {
     CommitMismatch,
     /// The published result differs from the calculation.
     ResultMismatch,
+    /// The recommended profile recorded in the decisions file differs from the one its
+    /// project factors give (§3.2).
+    RecommendedProfileMismatch,
 }
 
 impl ErrorId {
@@ -209,6 +282,7 @@ impl ErrorId {
             ErrorId::InvalidDescription => "invalid_description",
             ErrorId::CommitMismatch => "commit_mismatch",
             ErrorId::ResultMismatch => "result_mismatch",
+            ErrorId::RecommendedProfileMismatch => "recommended_profile_mismatch",
         }
     }
 }
@@ -269,6 +343,68 @@ pub fn is_full_commit(text: &str) -> bool {
 /// Text copied from the input, escaped so that it cannot split or disguise an output line.
 pub(crate) fn shown(text: &str) -> String {
     text.escape_debug().to_string()
+}
+
+/// Computes the recommended profile of a decisions file from its project factors (§3.2).
+///
+/// Refused when the decisions file is not valid, and when its `profile.recommended` differs
+/// from the computed profile, in either direction. The same input always gives the same
+/// output.
+pub fn profile(decisions: &[u8]) -> Result<Recommendation, Vec<Diagnostic>> {
+    let mut diagnostics = Vec::new();
+    let Some(root) = validated(decisions, &mut diagnostics) else {
+        return Err(diagnostics);
+    };
+    // A valid file has every field with an allowed value; the fallback only keeps the
+    // function total.
+    let read = (
+        choice_at(&root, &["project_factors", "data", "value"], DATA_VALUES),
+        choice_at(
+            &root,
+            &["project_factors", "exposure", "value"],
+            EXPOSURE_VALUES,
+        ),
+        choice_at(
+            &root,
+            &["project_factors", "impact", "value"],
+            IMPACT_VALUES,
+        ),
+        choice_at(&root, &["profile", "recommended"], PROFILE_VALUES),
+    );
+    let (Some(data), Some(exposure), Some(impact), Some(recorded)) = read else {
+        return Err(vec![decisions_diagnostic(
+            "the project factors or profile.recommended cannot be read".into(),
+        )]);
+    };
+    let recommendation = recommend(data, exposure, impact);
+    if recommendation.profile != recorded {
+        return Err(vec![Diagnostic::new(
+            ErrorId::RecommendedProfileMismatch,
+            "(decisions file)",
+            None,
+            format!(
+                "profile.recommended is {}, the rules give {} (decisive: {})",
+                recorded.as_str(),
+                recommendation.profile.as_str(),
+                recommendation.decisive_list()
+            ),
+        )]);
+    }
+    Ok(recommendation)
+}
+
+/// The recommended profile and its decisive factors, by analogy with the change level: the
+/// table sets the profile through both its inputs, and impact counts only when severe.
+fn recommend(data: Data, exposure: Exposure, impact: Impact) -> Recommendation {
+    let profile = rules::recommended_profile(data, exposure, impact);
+    let mut decisive = Vec::new();
+    if rules::data_exposure(data, exposure) == profile {
+        decisive.extend([ProjectFactor::Data, ProjectFactor::Exposure]);
+    }
+    if impact == Impact::Severe {
+        decisive.push(ProjectFactor::Impact);
+    }
+    Recommendation { profile, decisive }
 }
 
 /// Computes the result for a classification block and a decisions file.
@@ -376,22 +512,45 @@ struct Project {
     rules_version: String,
 }
 
-/// Validates the decisions file with the schema v1 validator, then reads the adopted profile
-/// and the rules version.
-fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Project> {
-    let refuse = |diagnostics: &mut Vec<Diagnostic>, message: String| {
-        diagnostics.push(Diagnostic::new(
-            ErrorId::InvalidDecisionsFile,
-            "(decisions file)",
-            None,
-            message,
-        ));
-    };
+/// Values of the decisions file (schema v1).
+const PROFILE_VALUES: &[(&str, Profile)] = &[
+    ("light", Profile::Light),
+    ("intermediate", Profile::Intermediate),
+    ("rigorous", Profile::Rigorous),
+];
+const DATA_VALUES: &[(&str, Data)] = &[
+    ("none", Data::None),
+    ("ordinary", Data::Ordinary),
+    ("sensitive", Data::Sensitive),
+];
+const EXPOSURE_VALUES: &[(&str, Exposure)] = &[
+    ("local", Exposure::Local),
+    ("private_network", Exposure::PrivateNetwork),
+    ("internet", Exposure::Internet),
+];
+const IMPACT_VALUES: &[(&str, Impact)] = &[
+    ("negligible", Impact::Negligible),
+    ("recoverable", Impact::Recoverable),
+    ("severe", Impact::Severe),
+];
+
+/// A refusal because of the decisions file.
+fn decisions_diagnostic(message: String) -> Diagnostic {
+    Diagnostic::new(
+        ErrorId::InvalidDecisionsFile,
+        "(decisions file)",
+        None,
+        message,
+    )
+}
+
+/// Parses the decisions file and validates it with the schema v1 validator.
+fn validated(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<decisions_file::Node> {
     let root = match decisions_file::parse(input) {
         Ok(root) => root,
         Err(violations) => {
             for violation in violations {
-                refuse(diagnostics, violation.to_string());
+                diagnostics.push(decisions_diagnostic(violation.to_string()));
             }
             return None;
         }
@@ -399,28 +558,44 @@ fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Pro
     let violations = decisions_file::check(&root);
     if !violations.is_empty() {
         for violation in violations {
-            refuse(diagnostics, violation.to_string());
+            diagnostics.push(decisions_diagnostic(violation.to_string()));
         }
         return None;
     }
+    Some(root)
+}
+
+/// Validates the decisions file, then reads the adopted profile and the rules version.
+fn read_decisions(input: &[u8], diagnostics: &mut Vec<Diagnostic>) -> Option<Project> {
+    let root = validated(input, diagnostics)?;
     // A valid file has both fields; the fallback only keeps the function total.
-    let profile = match scalar_at(&root, &["profile", "adopted"]) {
-        Some("light") => Profile::Light,
-        Some("intermediate") => Profile::Intermediate,
-        Some("rigorous") => Profile::Rigorous,
-        _ => {
-            refuse(diagnostics, "profile.adopted cannot be read".into());
-            return None;
-        }
+    let Some(profile) = choice_at(&root, &["profile", "adopted"], PROFILE_VALUES) else {
+        diagnostics.push(decisions_diagnostic(
+            "profile.adopted cannot be read".into(),
+        ));
+        return None;
     };
     let Some(rules_version) = scalar_at(&root, &["rules_version"]) else {
-        refuse(diagnostics, "rules_version cannot be read".into());
+        diagnostics.push(decisions_diagnostic("rules_version cannot be read".into()));
         return None;
     };
     Some(Project {
         profile,
         rules_version: rules_version.to_owned(),
     })
+}
+
+/// The scalar at `path`, when it is one of `options`.
+fn choice_at<T: Copy>(
+    node: &decisions_file::Node,
+    path: &[&str],
+    options: &[(&str, T)],
+) -> Option<T> {
+    let text = scalar_at(node, path)?;
+    options
+        .iter()
+        .find(|(name, _)| *name == text)
+        .map(|&(_, value)| value)
 }
 
 fn scalar_at<'a>(node: &'a decisions_file::Node, path: &[&str]) -> Option<&'a str> {

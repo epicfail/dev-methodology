@@ -1,4 +1,4 @@
-//! Rules table, version 1: the thresholds of specification §3.3 and §3.4 as data.
+//! Rules table: the thresholds of specification §3.2, §3.3 and §3.4 as data.
 //!
 //! This module holds only the tables; the calculation that uses them is in the crate root.
 //! Every function is an exhaustive `match`, so the compiler rejects a value without a level.
@@ -6,8 +6,33 @@
 //! built: the tables are compiled into the binary, so that commit identifies their content.
 //!
 //! "Unknown" maps to the level of the most unfavorable value (§3.6); the tests below check it.
+//! The tables of the recommended profile are checked value by value in `tests/profile.rs`.
 
-use crate::{Answer, Level, M1, M2, M3, M4, Profile};
+use crate::{Answer, Data, Exposure, Impact, Level, M1, M2, M3, M4, Profile};
+
+/// Recommended profile from data (rows) and exposure (columns), the table of §3.2.
+pub const fn data_exposure(data: Data, exposure: Exposure) -> Profile {
+    match (data, exposure) {
+        (Data::None, Exposure::Local) => Profile::Light,
+        (Data::None, Exposure::PrivateNetwork) => Profile::Light,
+        (Data::None, Exposure::Internet) => Profile::Intermediate,
+        (Data::Ordinary, Exposure::Local) => Profile::Light,
+        (Data::Ordinary, Exposure::PrivateNetwork) => Profile::Intermediate,
+        (Data::Ordinary, Exposure::Internet) => Profile::Intermediate,
+        (Data::Sensitive, Exposure::Local) => Profile::Intermediate,
+        (Data::Sensitive, Exposure::PrivateNetwork) => Profile::Intermediate,
+        (Data::Sensitive, Exposure::Internet) => Profile::Rigorous,
+    }
+}
+
+/// Recommended profile (§3.2): "If P3 is severe, the profile is rigorous whatever the table
+/// says; P3 can only raise the profile, never lower it."
+pub const fn recommended_profile(data: Data, exposure: Exposure, impact: Impact) -> Profile {
+    match impact {
+        Impact::Severe => Profile::Rigorous,
+        Impact::Negligible | Impact::Recoverable => data_exposure(data, exposure),
+    }
+}
 
 /// M1, area touched (§3.3).
 pub const fn m1(value: M1) -> Level {
