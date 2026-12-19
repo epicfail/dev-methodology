@@ -1,4 +1,4 @@
-# Software development methodology with AI agents — v5.3
+# Software development methodology with AI agents — v5.4
 
 Status: frozen at the end of phase 0 (2026-11-25). This file is the source of truth for the methodology; it changes only through pull requests, and only for concrete problems found during implementation, technical checks or pilot projects.
 
@@ -6,7 +6,7 @@ Status: frozen at the end of phase 0 (2026-11-25). This file is the source of tr
 
 This document describes a software development methodology for projects in which AI agents write all or part of the code, supervised by one or more people. It covers requirements, technical decisions, work management, implementation, verification, security and code maintenance.
 
-The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.3: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in sections 13 and 14.
+The methodology derives from an existing methodology tied to a specific stack and agent. This document describes only the revised version and is self-contained. It is version 5.4: changes from the fourth version are listed in section 11, changes made after the final review of v5 in section 12, changes after the field test in sections 13 to 15.
 
 **Scope.** The methodology applies to:
 
@@ -43,7 +43,7 @@ Unless marked otherwise, an item is **approved**. Open items are marked where th
 | Effective level | The higher of the adopted profile and the change level; it decides which activities apply to a change (3.4) |
 | Work item | Tracked unit of work (on GitHub, an issue) with a completion criterion |
 | Decisions file | Versioned YAML file in the repository that records the choices approved for the project (4.4) |
-| General guarantee | Requirement that applies to every change from a given effective level upward (6.3) |
+| General guarantee | Requirement that applies to every change from a given effective level upward; two of them apply only when the change alters behavior (6.3) |
 | Specific activity | Activity that applies only when the change meets its pertinence criterion (6.3) |
 | Non-pertinence | Recorded statement that a specific activity's pertinence criterion is not met; it needs no derogation (6.3) |
 | Derogation | Motivated decision, approved by the owner, not to apply a recommended rule or a pertinent activity (4.1) |
@@ -268,7 +268,7 @@ Gates apply the effective level, taking recorded derogations into account. The m
 - "Unknown" (declared) is accepted with the most unfavorable value, signals included. "Missing" (field not filled in) makes the script refuse the calculation. Invalid or incomplete input is never accepted silently.
 - The rules version must uniquely identify the rules' content; how is decided during implementation. The rules are verified with a suite of normal cases and counterexamples (8.2).
 - The decisions file records P1–P3 with provenance and reasons, the recommended and adopted profiles, the justification for any gap and the rules version.
-- The PR description contains a structured block with M1–M4 and their provenance, the signals, the change level, the effective level, the decisive factors and the rules version. It also records two applicability conditions used by 6.3: whether the change alters behavior, and whether it changes a control artifact (4.6), which is always M1 = security. The agent proposes them with their provenance and the owner confirms; a missing condition is refused, an unknown one counts as yes.
+- The PR description contains a structured block with M1–M4 and their provenance, the signals, the change level, the effective level, the decisive factors and the rules version. It also records two applicability conditions used by 6.3: whether the change alters behavior, meaning the behavior of the program or the execution or effectiveness of tests (3.3), and whether it changes a control artifact (4.6), which is always M1 = security. A change that affects a control, but neither the program nor the tests, does not alter behavior; the second condition applies to it only if it changes a control artifact (4.6). The agent proposes them with their provenance and the owner confirms; a missing condition is refused, an unknown one counts as yes.
 - A change is classified before implementation and the classification is reconfirmed before merge, because it can change during the work (for example, when a dependency is added).
 - The gate validates the classification block and recomputes the change level and the effective level with the classifier, the rules and the decisions file of the main branch. A missing, invalid or inconsistent block, or one that does not refer to the PR's latest commit, cannot produce a successful result of the validation run from its trusted source (4.6). Where the platform can accept for the merge an unrelated successful result (4.6), or the result of validating a block other than the one the PR carries when merged, the validation is advisory (6.4), not binding: the reconfirmation of the classification before merge is then a process requirement for the owner, not a guarantee of the check. The calculation does not prove that the declared inputs are true: confirming them remains the owner's responsibility.
 
@@ -548,7 +548,7 @@ The author declares the choice in the PR; the owner approves the derogation. The
 - The report distinguishes alteration outcomes: detected by a test, survived, not generable, equivalent to the original code. No score threshold is imposed.
 - The minimum check on the change blocks the PR. Full mutation testing of critical parts is a catalogue practice (2.3): when adopted, it runs periodically and does not block single PRs; critical parts are declared in the decisions file.
 
-Changes without effect on behavior (documentation, style, non-functional configuration) are excluded.
+Changes that do not alter behavior (3.6), such as documentation, style, or configuration that changes neither the program nor the execution or effectiveness of tests, are excluded.
 
 **Where it runs.**
 
@@ -572,7 +572,7 @@ The checks that block integration are deterministic (tests, static analysis, sca
 
 What a change requires depends on its effective level (3.4). **General guarantees** apply to every change of that level; **specific activities** apply only when their pertinence criterion is met. This document states control types and blocking rules; the tools named are replaceable examples. The guarantees actually available depend on the repository type (6.4).
 
-**General guarantees.** Levels are cumulative. Guarantees that presuppose a certain nature of the change apply only when that condition holds, as recorded in the PR block (3.6): for example, tests only when behavior changes.
+**General guarantees.** Levels are cumulative. Guarantees that presuppose a certain nature of the change apply only when that condition holds, as recorded in the PR block (3.6). "New or changed behavior covered by a test with a short description" and "Test verification independent of the implementing agent" presuppose that the change alters behavior. No other general guarantee presupposes it: "Tests run locally before the PR" and "CI execution of tests and further checks" apply at their levels to every change.
 
 | Guarantee | Light | Intermediate | Rigorous |
 | --- | --- | --- | --- |
@@ -819,10 +819,10 @@ The methodology is first built as a thin but complete version: every phase exist
 
 | Scenario | Expected result |
 | --- | --- |
-| Local script, documentation-only change | Effective level light; no tests or test verification; work item optional |
+| Local script, documentation-only change | Effective level light; no new tests or test verification; work item optional |
 | Multi-user web app reachable from the Internet with ordinary data, new CSV export | Profile intermediate; effective level intermediate; work item, test verification in CI, owner review |
 | Light project that introduces authentication | M1 = security, change level high, effective level rigorous; threat analysis and the tech package's security checks are pertinent |
-| Rigorous project, typo fix | Effective level rigorous; guarantees that presuppose a behavior change (tests, test verification) do not apply; specification reduced to one sentence; independent review still applies |
+| Rigorous project, typo fix | Effective level rigorous; guarantees that presuppose a behavior change (new tests, test verification) do not apply; specification reduced to one sentence; independent review still applies |
 | Rigorous profile recommended, light adopted | Both recorded with the justification of the gap; effective level = the higher of light and the change level |
 | A factor answered "unknown" / a field left empty | Most unfavorable value applied and noted / calculation refused |
 | New dependency with the "status" group unknown | Change level high until verified |
@@ -874,7 +874,7 @@ The example applies the rules of sections 3 and 6.3; the factor values are plaus
 
 | Change | Factors and change level | Effective level | Activities and controls |
 | --- | --- | --- | --- |
-| Change a button's color | M1 form, nothing else → minimum | Intermediate | Work item; no tests, because behavior does not change; CI checks; owner review. The lightweight path is not available, because the profile is intermediate |
+| Change a button's color | M1 form, nothing else → minimum | Intermediate | Work item; no new tests, because behavior does not change; CI checks; owner review. The lightweight path is not available, because the profile is intermediate |
 | Change the CSV header from "Amount" to "Amount €" | M1 logic, M2 ordinary → ordinary | Intermediate | No logic to alter, so test verification reports "not verifiable". The agent adds a test that compares the exact header and states what it detects: "fails if the header changes" |
 | Export expenses to CSV | M1 logic, M2 ordinary → ordinary | Intermediate | Work item with completion criterion; described tests, verified in CI independently of the implementer; owner review with checklist; user documentation |
 | Fix: the total ignores the expenses of the last day of the month | M1 logic, M2 ordinary → ordinary | Intermediate | A test reproduces the defect and fails on the previous code (152.40 expected, 140.90 obtained): it counts as test verification |
@@ -988,3 +988,12 @@ v5.3 records a limit found in step 3 of the field test on the first pilot projec
 | --- | --- | --- | --- |
 | 1 | 3.6 | A missing, invalid, inconsistent or outdated block cannot produce a successful result of the validation run from its trusted source. Where the platform can accept for the merge an unrelated successful result, or the result of validating a block other than the one the PR carries when merged, the validation is advisory, not binding, and the reconfirmation of the classification before merge is a process requirement for the owner | Step 3, Feasibility |
 | 2 | 6.4 | On public repositories with GitHub Free a required check does not guarantee that the classification block merged with the PR was validated from the trusted source, and on private ones required checks are not available: the validation of the classification is advisory on both repository types | Step 3, Feasibility, Review |
+
+## 15. Changes after the trial of the aligned classification procedure (v5.4)
+
+v5.4 states what a behavior change covers and which general guarantees presuppose it, as approved on 19 December 2026. Origin: **Trial** = a trial of the first pilot project's classification procedure, aligned with v5.2, by an agent session that did not have this specification.
+
+| # | Section | Change | Origin |
+| --- | --- | --- | --- |
+| 1 | 1 (glossary), 3.6, 6.1, 6.3 | "Alters behavior" covers the behavior of the program and the execution or effectiveness of tests; a change that affects only a control does not alter behavior. Only a test for new or changed behavior and test verification presuppose a behavior change; running the tests locally and in CI applies at its level to every change | Trial |
+| 2 | 8.2, 9 | Scenarios and example: without a behavior change, new tests and test verification do not apply | Trial |
