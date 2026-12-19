@@ -13,8 +13,9 @@ struct Project {
     data: &'static str,
     exposure: &'static str,
     impact: &'static str,
-    /// Provenance of `data`; the other factors are declared.
     data_provenance: &'static str,
+    exposure_provenance: &'static str,
+    impact_provenance: &'static str,
     recommended: &'static str,
     adopted: &'static str,
     gap_justification: Option<&'static str>,
@@ -32,6 +33,8 @@ impl Project {
             exposure,
             impact,
             data_provenance: "declared",
+            exposure_provenance: "declared",
+            impact_provenance: "declared",
             recommended: recorded,
             adopted: recorded,
             gap_justification: None,
@@ -44,6 +47,8 @@ impl Project {
             exposure,
             impact,
             data_provenance,
+            exposure_provenance,
+            impact_provenance,
             recommended,
             adopted,
             gap_justification,
@@ -57,8 +62,8 @@ methodology_version: \"test\"
 rules_version: \"{RULES}\"
 project_factors:
   data: {{value: {data}, provenance: {data_provenance}, reason: \"Invented reason\"}}
-  exposure: {{value: {exposure}, provenance: declared, reason: \"Invented reason\"}}
-  impact: {{value: {impact}, provenance: declared, reason: \"Invented reason\"}}
+  exposure: {{value: {exposure}, provenance: {exposure_provenance}, reason: \"Invented reason\"}}
+  impact: {{value: {impact}, provenance: {impact_provenance}, reason: \"Invented reason\"}}
 profile:
   recommended: {recommended}
   adopted: {adopted}
@@ -338,17 +343,45 @@ fn s3_unknown_factor_with_the_worst_value_is_accepted() {
 }
 
 /// S3-N. §3.1: "Missing or unverified information is never replaced with the favorable
-/// value". Refused, not corrected (issue #49, decision 6).
+/// value". Refused, not corrected (issue #49, decision 6), for each of the three factors.
+const S3N: Project = Project::new("ordinary", "local", "recoverable", "light");
+
 #[test]
-fn s3n_unknown_factor_with_a_favorable_value_is_refused() {
+fn s3n_unknown_data_with_a_favorable_value_is_refused() {
     let s3n = Project {
         data_provenance: "unknown",
-        ..Project::new("ordinary", "local", "recoverable", "light")
+        ..S3N
     };
     expect_refused(
         &s3n.yaml(),
         ErrorId::InvalidDecisionsFile,
-        "unknown_provenance_requires_worst_value",
+        "unknown_provenance_requires_worst_value at project_factors.data.value",
+    );
+}
+
+#[test]
+fn s3n_unknown_exposure_with_a_favorable_value_is_refused() {
+    let s3n = Project {
+        exposure_provenance: "unknown",
+        ..S3N
+    };
+    expect_refused(
+        &s3n.yaml(),
+        ErrorId::InvalidDecisionsFile,
+        "unknown_provenance_requires_worst_value at project_factors.exposure.value",
+    );
+}
+
+#[test]
+fn s3n_unknown_impact_with_a_favorable_value_is_refused() {
+    let s3n = Project {
+        impact_provenance: "unknown",
+        ..S3N
+    };
+    expect_refused(
+        &s3n.yaml(),
+        ErrorId::InvalidDecisionsFile,
+        "unknown_provenance_requires_worst_value at project_factors.impact.value",
     );
 }
 
