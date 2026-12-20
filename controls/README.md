@@ -7,4 +7,4 @@ where").
 
 | Path | Content |
 |---|---|
-| `workflows/secret-scan.yml` | Secret-scanning job run on every push of a branch or tag, part of the minimum threshold (specification §6.4, step 3). In a project it goes to `.github/workflows/`. Its header states what it covers and its limits |
+| `workflows/secret-scan.yml` | Push-triggered advisory secret-scanning job: reports findings but does not prevent pushes or guarantee merge blocking; see the workflow header for coverage limits. Part of the minimum threshold (specification §6.4, step 3); in a project it goes to `.github/workflows/` |

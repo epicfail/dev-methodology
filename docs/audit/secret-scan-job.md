@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Work item | Issue #54, block E: the job that scans for secrets on every push (§6.4, step 3), decisions 9 and 10; issue #36, files and platform behavior that change or skip a check |
-| Control under test | `controls/workflows/secret-scan.yml`. The local tests ran on its exact bytes. The tests on GitHub ran on a file that differs only in the header comment, the workflow name and the job id: the parsed YAML is otherwise equal |
+| Control under test | `controls/workflows/secret-scan.yml`. The local tests ran on a file that differs from it only in the header comment; the tests on GitHub on a file that also differs in the workflow name and the job id. The parsed YAML is otherwise equal |
 | Test repository | `epicfail/dm-scratch-secret-scan`: throwaway, private, owned by a personal account on GitHub Free, invented values only. The owner deletes it after the merge of this record |
 | Reference | `docs/methodology/specification.md`, v5.5, §4.6, §6.3, §6.4; `docs/audit/skip-markers.md`, "Verification for phase 4" |
 | Tools | gitleaks 8.30.1, release archive `linux_x64` checked with SHA-256 at every install. git 2.56.1, locally (isolated from the user's configuration) and on the runner. GitHub-hosted runner `ubuntu-latest`, image `ubuntu-26.04`. The owner pushed with git; the agent read runs, jobs and logs through the REST API only |
@@ -25,7 +25,7 @@ The record states what happened in the local tests and on the test repository on
 **The job** (`on: push`, `contents: read`, no action, no checkout):
 
 1. installs gitleaks 8.30.1 from the release and checks its SHA-256 before it fetches anything of the push;
-2. fetches the pushed commit with its full history into an empty repository, without a working tree. It fails with "coverage incomplete" if the history is shallow or the pushed SHA is not a commit;
+2. fetches the pushed commit with its full history into an empty repository, without checking out files. It fails with "coverage incomplete" if the history is shallow or the pushed SHA is not a commit;
 3. scans with `--log-opts="--full-history --diff-merges=first-parent --text <commit>"` and `--ignore-gitleaks-allow`, from an empty directory, with `GITLEAKS_CONFIG` and `GITLEAKS_CONFIG_TOML` unset and a configuration written by the step: the default one plus two extra rules. It fails with "coverage incomplete" if git cannot read the history or gitleaks logs an incomplete scan.
 
 Choices made by the owner on the plan of this block:
@@ -46,7 +46,7 @@ Choices made by the owner on the plan of this block:
 
 ## Local tests
 
-Run on the exact bytes of `controls/workflows/secret-scan.yml`, with the release binary. Fixtures in temporary repositories; each fixture with content also carried a control credential in a known commit, as positive evidence that the history was read.
+Run on `controls/workflows/secret-scan.yml` as first committed, which differs from the current file only in the header comment, with the release binary. Fixtures in temporary repositories; each fixture with content also carried a control credential in a known commit, as positive evidence that the history was read.
 
 | Test | What it shows | Outcome |
 |---|---|---|
