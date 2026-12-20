@@ -10,9 +10,10 @@
 //! request and a new calculation.
 //!
 //! Exit status, for all three: 0 computed or verified, the result on standard output (for
-//! `compute` and `verify`, the `result` section); 1 refused, one line per diagnostic on
-//! standard error; 2 usage or read error, on standard error. The classifier reads no
-//! environment variables, uses no network or clock and writes no files.
+//! `compute` and `verify`, the `result` section, then the `activities` section that the block
+//! does not hold); 1 refused, one line per diagnostic on standard error; 2 usage or read
+//! error, on standard error. The classifier reads no environment variables, uses no network
+//! or clock and writes no files.
 
 use std::ffi::OsString;
 use std::io::Write;
