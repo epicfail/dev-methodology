@@ -392,7 +392,7 @@ The exclusion in P6 concerns comparative metrics collected on one's own projects
 
 ### 4.6 Protection of rules
 
-The control artifacts live in the same repository as the code they check: decisions file, CI workflows, gate script, classifier and its rules table, decisions-file validator and its schema, git hooks, platform rules and their versioned copies, AGENTS.md. A file is also a control artifact when it changes what a control sees of the content it checks or which tool the control runs, unless the control neutralizes its effect, for example by installing its tools before fetching the content to check or by taking its configuration from the trusted source. `.gitattributes` is a control artifact in every case. With GitHub Actions, the workflow run on a PR can come from the PR itself: without protections, a PR could change code and controls together.
+The control artifacts live in the same repository as the code they check: decisions file, CI workflows, gate script, classifier and its rules table, decisions-file validator and its schema, git hooks, platform rules and their versioned copies, AGENTS.md. A file is also a control artifact when it changes what a control sees of the content it checks or which tool the control runs, unless the control neutralizes its effect, for example by installing its tools before fetching the content to check, by taking its configuration from the trusted source or by refusing the file with a visible failing result. `.gitattributes` is a control artifact in every case. With GitHub Actions, the workflow run on a PR can come from the PR itself: without protections, a PR could change code and controls together.
 
 | Measure | Effect |
 | --- | --- |
@@ -1008,7 +1008,7 @@ v5.5 states which files are control artifacts and records that the integrity che
 
 | # | Section | Change | Origin |
 | --- | --- | --- | --- |
-| 1 | 4.6 | A file that changes what a control sees of the content it checks, or which tool the control runs, is a control artifact unless the control neutralizes its effect; `.gitattributes` is one in every case | Step 1 |
+| 1 | 4.6 | A file that changes what a control sees of the content it checks, or which tool the control runs, is a control artifact unless the control neutralizes its effect, also by refusing the file with a visible failing result; `.gitattributes` is one in every case | Step 1 |
 | 2 | 4.6 | The decisions-file validator and its schema are named among the control artifacts | Decisions-file activity |
 | 3 | 4.6, 6.2, 6.4 | On a public repository with GitHub Free, a result of the same name from a workflow added by the PR satisfied the required integrity check and the required gate (tested); no configuration made only of workflows started by pull-request events makes a required check binding (inferred). The integrity check and the gate are advisory on both repository types, as the validation of the classification is | Re-examination |
 | 4 | 6.4 | Before every merge, the origin of each check result the merge decision relies on is read back: a procedural check, never a guarantee | Re-examination |
