@@ -293,7 +293,7 @@ fn t2_specific_activities_follow_their_criterion_and_level() {
     const FROM_INTERMEDIATE: [bool; 3] = [false, true, true];
     let n = NEUTRAL;
     #[rustfmt::skip]
-    let table: [(Activity, Criteria, [bool; 3]); 37] = [
+    let table: [(Activity, Criteria, [bool; 3]); 40] = [
         (DependencyVerification, Criteria { m4: M4::None, ..n }, NONE),
         (DependencyVerification, Criteria { m4: M4::Existing, ..n }, NONE),
         (DependencyVerification, Criteria { m4: M4::Significant, ..n }, ALL),
@@ -327,8 +327,11 @@ fn t2_specific_activities_follow_their_criterion_and_level() {
         (SecurityChecks, Criteria { m1: M1::Logic, ..n }, NONE),
         (SecurityChecks, Criteria { m1: M1::Security, ..n }, FROM_INTERMEDIATE),
         (SecurityChecks, Criteria { m1: M1::Unknown, ..n }, FROM_INTERMEDIATE),
+        (SecurityChecks, Criteria { m2: M2::None, ..n }, NONE),
+        (SecurityChecks, Criteria { m2: M2::Ordinary, ..n }, NONE),
         (SecurityChecks, Criteria { m2: M2::Sensitive, ..n }, FROM_INTERMEDIATE),
         (SecurityChecks, Criteria { m2: M2::Unknown, ..n }, FROM_INTERMEDIATE),
+        (SecurityChecks, Criteria { external_data_flow: Answer::No, ..n }, NONE),
         (SecurityChecks, Criteria { external_data_flow: Answer::Yes, ..n }, NONE),
         (SecurityChecks, Criteria { external_data_flow: Answer::Unknown, ..n }, NONE),
     ];
