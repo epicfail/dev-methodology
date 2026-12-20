@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Work item | Issue #54, block E: the job that scans for secrets on every push (§6.4, step 3), decisions 9 and 10; issue #36, files and platform behavior that change or skip a check |
+| Work item | Issue #54, block E: the push-triggered advisory secret-scanning job (§6.4, step 3), decisions 9 and 10; issue #36, files and platform behavior that change or skip a check |
 | Control under test | `controls/workflows/secret-scan.yml`. The local tests ran on a file that differs from it only in the header comment; the tests on GitHub on a file that also differs in the workflow name and the job id. The parsed YAML is otherwise equal |
 | Test repository | `epicfail/dm-scratch-secret-scan`: throwaway, private, owned by a personal account on GitHub Free, invented values only. The owner deletes it after the merge of this record |
 | Reference | `docs/methodology/specification.md`, v5.5, §4.6, §6.3, §6.4; `docs/audit/skip-markers.md`, "Verification for phase 4" |
